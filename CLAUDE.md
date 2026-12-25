@@ -6,7 +6,7 @@ Home-delivery platform for local partners in Bangladesh. Interface in Bangla, di
 
 | Folder | What | State |
 |---|---|---|
-| `main/` | PHP 8.3 (Laravel, MVC), Tailwind, PostgreSQL 16. Owns every order, stock and money action. | Phases 1 and 2 done |
+| `main/` | PHP 8.3 (Laravel, MVC), Tailwind, PostgreSQL 16. Owns every order, stock and money action. | Phases 1 to 3 done |
 | `realtime/` | Node.js, no packages. Tells open screens that something changed (server-sent events). No database, no names, no amounts. | Done |
 | `automation/` | Python, for later automation. | Not started |
 
@@ -36,9 +36,11 @@ First-time setup is in `README.md`.
 - `app/Support/Once.php` runs an action once per key, in one transaction. `DbUser.php` tells PostgreSQL who is asking.
 - `app/Services/TripService.php` dispatch, collection, outside purchase; `DeliveryService.php` the door, payments, returns; `SettlementService.php`; `LedgerService.php` money received and paid by the partner; `Stock.php` the only place that moves goods and supplier payables.
 - `app/Services/TripGoods.php` units per product on a trip; `TripTotals.php` the settlement numbers. Both are worked out from the rows, never stored until a settlement is submitted.
+- `app/Services/ShopService.php` the customer website: coupon, placing an order, check order. `Http/Middleware/Shop.php` finds the shop from `/{slug}`.
+- `app/Support/Limit.php` counts tries (logins, order lookups).
 - `app/Services/Live.php` tells `realtime/` after a commit.
 - `lang/bn/ui.php` **every** word a user reads, including errors and script messages.
-- `resources/views/components` building blocks; `resources/views/partner` and `resources/views/trip` (delivery man) pages; `resources/js` forms, order form, prices, maps, the delivery man's pages, live reload.
+- `resources/views/components` building blocks; `resources/views/partner` and `resources/views/trip` (delivery man) and `resources/views/shop` (customer) pages; `resources/js` forms, order form, prices, maps, the delivery man's pages, live reload. `shop.js` is the customer website's own small script; `totals.js` is the on-screen copy of `OrderTotals.php`.
 - `tests/Feature` runs against real PostgreSQL through the website's own database role.
 
 ## Rules that must hold
@@ -48,6 +50,12 @@ First-time setup is in `README.md`.
 - **Money** is integer paisa. People type whole taka. Never use floats. Quantities are whole numbers.
 - **Never trust amounts from the browser.** Forms send `seen_total`; the server recalculates and refuses if it differs.
 - Every money, stock and status action runs on the server in one transaction. Save, Deliver, Pay and Submit use `Once::run`.
+- **Visitors** have no login. `DbUser::visitor($slug)` lets the database show only that shop's catalogue: selling prices, open areas, slots. Customers, orders and coupons are reached only through the `app.shop_*` functions in `004_shop.sql`.
+- Check order (`app.order_card`) gives number, date, slot, items, total and status. Never add a name, address, phone, location or due to it. The placed page shows the typed address only to the browser that placed the order.
+- A web order never changes a saved customer and never reveals that the number is known. A web order without a location takes the saved pin only when the address is the same.
+- Guests have no user, so a web order keeps its key in `orders.web_key` instead of `Once`. A changed form with a used key shows the first order.
+- Check order limits: 10 new lookups an hour per phone, 60 per IP. The same number in the same browser is not counted again.
+- A shop's slug never changes, and new top-level routes must be added to `slug_not_reserved`.
 - Lock order: trip, then order, then customer. Every trip action starts with `TripService::lock($id, [stages])`.
 - A key that comes again with other input is refused, never answered with the first result.
 - Trip stages: collecting → delivering → submitted → closed. A declined or withdrawn settlement goes back to delivering.
@@ -69,7 +77,7 @@ First-time setup is in `README.md`.
 - Colour never carries meaning alone: add a word and an icon. Light theme only.
 - Build only what the owner's document describes. Work in phases and stop after each.
 
-## Agreed while planning (phase 2 lines are built)
+## Agreed while planning (phase 2 and 3 lines are built)
 
 - Phase 2: at the door, money pays the current order first; only the extra clears old dues, oldest first. Receive payment also clears oldest first.
 - Phase 2: if an order shrinks after an outside purchase, hand back supplier units first. Only leftover outside units go to the own store or "kept by partner". The expense stays as paid, and the exact total is kept in paisa.

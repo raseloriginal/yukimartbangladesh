@@ -9,6 +9,7 @@ use App\Http\Controllers\Partner\ProductController;
 use App\Http\Controllers\Partner\SettingsController;
 use App\Http\Controllers\Partner\TeamController;
 use App\Http\Controllers\Partner\TripController;
+use App\Http\Controllers\ShopController;
 use App\Http\Controllers\Trip\TripController as MyTripController;
 use Illuminate\Support\Facades\Route;
 
@@ -68,6 +69,7 @@ Route::prefix('partner')->middleware(['auth', 'role:partner'])->group(function (
     Route::post('people/{id}/new-password', [TeamController::class, 'newPassword'])->name('new-password');
 
     Route::get('settings', [SettingsController::class, 'index'])->name('settings');
+    Route::get('settings/qr', [SettingsController::class, 'qr'])->name('settings.qr');
     Route::post('settings/costs', [SettingsController::class, 'saveCosts'])->name('settings.costs');
     Route::post('settings/slots/{id?}', [SettingsController::class, 'saveSlot'])->name('settings.slot');
     Route::post('settings/coupons/{id?}', [SettingsController::class, 'saveCoupon'])->name('settings.coupon');
@@ -113,4 +115,18 @@ Route::prefix('trip')->middleware(['auth', 'role:delivery_man'])->controller(MyT
         Route::post('settlement', 'submit');
         Route::post('settlement/withdraw', 'withdraw')->name('withdraw');
     });
+});
+
+// The customer website. Last, because a shop's link sits at the top: /{slug}. Nobody logs in here.
+Route::prefix('{slug}')->where(['slug' => '[A-Za-z0-9][A-Za-z0-9-]{1,39}'])->middleware('shop')->controller(ShopController::class)->name('shop')->group(function () {
+    Route::get('/', 'home');
+    Route::get('bag', 'bag')->name('.bag');
+    Route::get('checkout', 'checkout')->name('.checkout');
+    Route::post('checkout', 'place');
+    Route::post('coupon', 'coupon')->name('.coupon');
+    Route::get('placed', 'placed')->name('.placed');
+    Route::get('orders', 'find')->name('.find');
+    Route::post('orders', 'look');
+    Route::get('orders/all', 'orders')->name('.orders');
+    Route::get('orders/{number}', 'order')->name('.order')->whereNumber('number');
 });

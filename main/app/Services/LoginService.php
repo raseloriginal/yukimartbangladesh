@@ -6,8 +6,8 @@ use App\Exceptions\UserError;
 use App\Models\CollectionPoint;
 use App\Models\User;
 use App\Support\DbUser;
+use App\Support\Limit;
 use App\Support\Once;
-use Illuminate\Cache\RateLimiter;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -21,7 +21,7 @@ class LoginService
     // Many phones share one mobile IP address in Bangladesh, so this is looser.
     public const PER_IP = 30;
 
-    public function __construct(private RateLimiter $limiter) {}
+    public function __construct(private Limit $limit) {}
 
     public function attempt(string $phone, string $password, string $ip): void
     {
@@ -29,13 +29,8 @@ class LoginService
         $byIp = 'login:ip:'.$ip;
 
         // Count first and undo on success, so parallel guesses cannot slip past the limit.
-        $this->limiter->hit($byPhone, self::WINDOW_SECONDS);
-        $this->limiter->hit($byIp, self::WINDOW_SECONDS);
-        foreach ([$byPhone => self::PER_PHONE, $byIp => self::PER_IP] as $key => $max) {
-            if ($this->limiter->attempts($key) > $max) {
-                $minutes = max(1, (int) ceil($this->limiter->availableIn($key) / 60));
-                throw new UserError(t('login.too_many', ['minutes' => $minutes, 'time' => clock(now()->addMinutes($minutes))]));
-            }
+        if ($minutes = $this->limit->hit([$byPhone => self::PER_PHONE, $byIp => self::PER_IP], self::WINDOW_SECONDS)) {
+            throw new UserError(t('login.too_many', ['minutes' => $minutes, 'time' => clock(now()->addMinutes($minutes))]));
         }
 
         $provider = Auth::getProvider();
@@ -51,8 +46,8 @@ class LoginService
             throw new UserError(t('login.switched_off'));
         }
 
-        $this->limiter->clear($byPhone);
-        $this->limiter->decrement($byIp, self::WINDOW_SECONDS);
+        $this->limit->clear($byPhone);
+        $this->limit->forgive($byIp, self::WINDOW_SECONDS);
         Auth::login($user);
     }
 

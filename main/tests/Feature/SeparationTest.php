@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Support\DbUser;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -28,6 +29,31 @@ class SeparationTest extends TestCase
         foreach ($this->tables() as $table) {
             $this->assertSame(0, DB::table($table)->count(), $table);
         }
+    }
+
+    public function test_a_visitor_reads_only_one_shops_catalogue_and_writes_nothing(): void
+    {
+        [$one, $two] = [$this->shop('1'), $this->shop('2')];
+        $this->phoneOrder($one, [$one->rice => 1], 9000)->assertOk();
+        $this->fillEmptyTables($one);
+        $this->owner()->table('products')->where('id', $one->oil)->update(['active' => false]);
+
+        DbUser::visitor('partner-1');
+        $open = ['partners' => 1, 'areas' => 1, 'slots' => 2, 'categories' => 1, 'products' => 1]; // not the area without a cost, not the hidden product
+        foreach ($this->tables() as $table) {
+            $this->assertSame($open[$table] ?? 0, DB::table($table)->where($table === 'partners' ? 'id' : ($table === 'idempotency_keys' ? 'user_id' : 'partner_id'), '<>', 0)->count(), $table);
+        }
+        $this->assertSame([$one->partner], DB::table('products')->pluck('partner_id')->all());
+        $this->assertSame(0, DB::table('products')->update(['selling_price' => 1]));
+        $this->assertRefused(fn () => DB::table('customers')->insert(['partner_id' => $one->partner, 'name' => 'x', 'phone' => '01099999999', 'area_id' => $one->area, 'address' => 'x', 'landmark' => 'x']));
+        $this->assertSame([], DB::select('SELECT app.shop_orders(?)', [$two->customerPhone]));
+
+        // Without a shop, or logged in, the visitor's doors stay shut.
+        DbUser::set($one->staff->id);
+        $this->assertSame([], DB::select('SELECT app.shop_orders(?)', [$one->customerPhone]));
+        $this->asDb(null);
+        $this->assertRefused(fn () => DB::select("SELECT app.shop_place('{}')"));
+        $this->assertRefused(fn () => DB::select('SELECT app.order_card(NULL)'));
     }
 
     public function test_a_partner_reads_only_their_own_rows_in_every_table(): void

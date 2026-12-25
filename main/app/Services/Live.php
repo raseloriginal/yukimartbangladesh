@@ -18,6 +18,12 @@ class Live
         self::send(["partner.$trip->partner_id", "user.$trip->delivery_man_id"]);
     }
 
+    /** An order came in from the customer website. */
+    public static function newOrder(int $partner): void
+    {
+        self::send(["partner.$partner"]);
+    }
+
     /** A signed pass for the browser: which channels it may listen to. */
     public static function pass(): ?string
     {

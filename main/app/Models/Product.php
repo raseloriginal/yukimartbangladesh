@@ -19,10 +19,15 @@ class Product extends Model
 
     public function photoUrl(): ?string
     {
+        return self::photoLink($this->photo);
+    }
+
+    public static function photoLink(?string $photo): ?string
+    {
         return match (true) {
-            ! $this->photo => null,
-            str_starts_with($this->photo, '/images/') => $this->photo,   // sample pictures
-            default => Storage::disk('public')->url($this->photo),
+            ! $photo => null,
+            str_starts_with($photo, '/images/') => $photo,   // sample pictures
+            default => Storage::disk('public')->url($photo),
         };
     }
 }

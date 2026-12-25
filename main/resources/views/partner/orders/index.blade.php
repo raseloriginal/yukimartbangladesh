@@ -1,5 +1,5 @@
 @php($newOnes = (int) ($counts['new'] ?? 0))
-<x-panel :title="t('orders.title')" section="orders" page="orders" :help="$newOnes ? t('orders.to_call', ['n' => $newOnes]) : null">
+<x-panel :title="t('orders.title')" section="orders" page="orders" live :help="$newOnes ? t('orders.to_call', ['n' => $newOnes]) : null">
     <x-slot:action><a href="{{ route('orders.create') }}" class="btn"><x-icon name="plus" width="3" />{{ t('nav.new_order') }}</a></x-slot:action>
 
     <nav aria-label="{{ t('orders.status') }}" class="noscroll flex flex-none overflow-x-auto border-b border-line bg-white px-2 lg:mt-3 lg:bg-transparent lg:px-8">

@@ -3,7 +3,7 @@ import { $, $$, T, uuid } from './util';
 const keys = new WeakMap();
 
 /** One key per thing being saved. It stays the same on a retry, so the server never records twice. */
-const keyFor = (form) => keys.get(form) ?? keys.set(form, uuid()).get(form);
+const keyFor = (form) => keys.get(form) ?? keys.set(form, form.dataset.key || uuid()).get(form);
 
 export function clearErrors(form) {
     $$('[data-error]', form).forEach((el) => { el.hidden = true; });
@@ -35,7 +35,7 @@ async function send(form, button) {
     let label = button?.innerHTML;
     if (button) {
         button.disabled = true;
-        button.textContent = T.saving;
+        button.textContent = T[form.dataset.busyText] ?? T.saving;
     }
     let leaving = false;
     try {
@@ -48,6 +48,7 @@ async function send(form, button) {
         if (reply.ok) {
             keys.delete(form);
             form.dataset.saved = '1';
+            form.dispatchEvent(new CustomEvent('form:ok'));
             if (json.login) {
                 form.closest('dialog')?.close();
                 showLogin(json.login);
@@ -68,7 +69,8 @@ async function send(form, button) {
         }
         form.dispatchEvent(new CustomEvent('form:failed', { detail: json }));
     } catch {
-        showError(form, T.offline);
+        showError(form, T[form.dataset.offlineText] ?? T.offline);
+        form.dispatchEvent(new CustomEvent('form:failed', { detail: {} }));
         if ('again' in form.dataset) label = T.again;
     } finally {
         delete form.dataset.busy;

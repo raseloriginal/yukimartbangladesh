@@ -1,4 +1,5 @@
 import { $, $$, T, clone, digits, phone, taka } from './util';
+import { orderTotals } from './totals';
 import { showError, clearErrors } from './forms';
 
 /** The product list and totals on Add Order and on an open order. The server works everything out again. */
@@ -16,16 +17,7 @@ if (form) {
     const search = $('[data-product-search]', form);
 
     function totals() {
-        let subtotal = 0;
-        lines.forEach((l) => { subtotal += l.price * l.quantity; });
-        const c = config.coupon;
-        let discount = 0;
-        if (c && subtotal >= c.min) {
-            discount = c.type === 'percent' ? Math.floor((subtotal * c.value) / 10000) * 100 : Math.min(c.value, subtotal);
-        }
-        const free = config.freeMin !== null && subtotal - discount >= config.freeMin;
-        const delivery = free ? 0 : areaCost;
-        return { subtotal, discount, delivery, free, total: subtotal - discount + (delivery ?? 0) };
+        return orderTotals(lines.values(), areaCost, config.freeMin, config.coupon);
     }
 
     function drawTotals() {

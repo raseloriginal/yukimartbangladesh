@@ -2,6 +2,14 @@
     <main class="grid content-start gap-6 p-4 lg:grid-cols-[minmax(0,1.13fr)_minmax(0,1fr)] lg:gap-8 lg:px-8 lg:py-4">
         <div class="flex flex-col gap-6">
             <section class="flex flex-col items-start gap-2.5">
+                <h2>{{ t('settings.site') }}</h2>
+                <div class="card flex w-full flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
+                    <a href="{{ $link }}" target="_blank" rel="noopener" class="min-w-0 flex-1 basis-52 font-bold break-all text-blue underline">{{ $link }}</a>
+                    <a href="{{ route('settings.qr') }}" download class="btn btn-2"><x-icon name="down" />{{ t('settings.qr') }}</a>
+                </div>
+                <p>{{ t('settings.qr_help') }}</p>
+            </section>
+            <section class="flex flex-col items-start gap-2.5">
                 <h2>{{ t('settings.slots') }}</h2>
                 <div class="card w-full">
                     @if ($slots->isEmpty())<p class="px-4 py-3">{{ t('settings.no_slots') }}</p>@else

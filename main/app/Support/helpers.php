@@ -60,3 +60,9 @@ function phone_label(string $phone): string
 {
     return substr($phone, 0, 5).'-'.substr($phone, 5);
 }
+
+/** আজ বিকেল 4টা–6টা, for an order as the customer website gets it from the database. */
+function card_time(object $order): string
+{
+    return day_label($order->date).' '.slot_label($order->slot_name, $order->slot_starts_at, $order->slot_ends_at);
+}

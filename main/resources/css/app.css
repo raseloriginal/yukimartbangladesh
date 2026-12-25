@@ -83,6 +83,11 @@
     .dialog { @apply m-auto max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-[560px] overflow-y-auto rounded-[14px] bg-white p-4 text-ink lg:p-6; }
     .dialog::backdrop { background: rgba(20, 35, 42, 0.6); }
 
+    /* The bag's bottom bar goes away together with its button. */
+    footer:has(> [data-go][hidden]) { display: none !important; }
+    /* Messages must not hide behind a bar that stays at the top or bottom. */
+    [data-error], [data-note] { scroll-margin-block: 84px 100px; }
+
     .noscroll { scrollbar-width: none; }
     .noscroll::-webkit-scrollbar { display: none; }
 

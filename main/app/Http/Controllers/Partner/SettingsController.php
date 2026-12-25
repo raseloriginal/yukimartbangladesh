@@ -7,6 +7,10 @@ use App\Models\Area;
 use App\Models\Coupon;
 use App\Models\Slot;
 use App\Support\Input;
+use chillerlan\QRCode\Common\EccLevel;
+use chillerlan\QRCode\Output\QRGdImagePNG;
+use chillerlan\QRCode\QRCode;
+use chillerlan\QRCode\QROptions;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,8 +23,28 @@ class SettingsController extends Controller
             'slots' => Slot::orderBy('starts_at')->get(),
             'coupons' => Coupon::orderBy('id')->get(),
             'areas' => Area::orderBy('id')->get(),
+            'link' => $this->shopLink(),
             'freeMin' => auth()->user()->partner->free_delivery_min,
         ]);
+    }
+
+    /** The shop's link as a QR code, big enough to print. The link never changes, so printed codes keep working. */
+    public function qr()
+    {
+        $png = (new QRCode(new QROptions([
+            'outputInterface' => QRGdImagePNG::class, 'outputBase64' => false, 'eccLevel' => EccLevel::M, 'scale' => 40, 'quietzoneSize' => 4,
+        ])))->render($this->shopLink());
+
+        return response($png, headers: [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => 'attachment; filename="yukimart-'.auth()->user()->partner->slug.'-qr.png"',
+        ]);
+    }
+
+    /** Always the website's own address (APP_URL), however this page was opened. */
+    private function shopLink(): string
+    {
+        return rtrim(config('app.url'), '/').'/'.auth()->user()->partner->slug;
     }
 
     /** An empty cost means "not set" and hides the area from customers. ৳0 is a real cost. */

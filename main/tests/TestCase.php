@@ -80,7 +80,7 @@ abstract class TestCase extends BaseTestCase
         return $s;
     }
 
-    /** An order as the customer website will create it in phase 3. */
+    /** A website order put straight into the database. ShopSiteTest places real ones. */
     protected function webOrder(object $s, array $items, array $more = []): int
     {
         $lines = [];

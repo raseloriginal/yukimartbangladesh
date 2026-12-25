@@ -41,7 +41,12 @@ You need PHP 8.3 (pdo_pgsql, gd, intl, mbstring), Composer, Node 22 and PostgreS
 After pulling a new phase: `composer install && npm install && npm run build && php artisan migrate --database=owner`.
 To start again from fresh sample data: `php artisan migrate:fresh --database=owner --seed` (deletes everything in it).
 
-Phones give their location only to `localhost` or an `https` address, so test the delivery man's maps on
+The customer website is at `/{link}`: http://localhost:8000/upashahar for the sample shop. No login.
+
+The QR code (partner panel, সেটিংস → সময়, খরচ ও কুপন) contains `APP_URL`. **Set `APP_URL` to your real `https` address
+before you print any QR code.**
+
+Phones give their location only to `localhost` or an `https` address, so test the maps and the "use my location" button on
 the computer, or put the site behind https.
 
 ## Sample logins
