@@ -89,6 +89,8 @@ Once, to prepare it:
    cd /home/yukimart/htdocs/yukimart.normaldesk.site && sudo -u yukimart php8.3 artisan yukimart:admin 01XXXXXXXXX "নাম"
    ```
 
+Without the GitHub secrets, a version can also go online from the server itself: `cd /root/yukimart-setup && git pull && bash deploy/deploy-here.sh yukimart.normaldesk.site`.
+
 Later: bring your changes into `live`, and they go online. GitHub's machines must be able to reach the server's SSH port.
 If you change files in `deploy/`, pull in `/root/yukimart-setup` and run the setup script again.
 
