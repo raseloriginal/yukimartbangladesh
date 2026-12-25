@@ -50,7 +50,7 @@ First-time setup is in `README.md`.
 - `app/Support/Limit.php` counts tries (logins, order lookups, web orders).
 - `app/Services/Live.php` tells `realtime/` after a commit.
 - `lang/bn/ui.php` **every** word a user reads, including errors and script messages.
-- `resources/views/components` building blocks; `resources/views/partner` and `resources/views/trip` (delivery man) and `resources/views/shop` (customer), `supplier` and `admin` pages; `resources/js` forms, order form, prices, maps, the delivery man's pages, live reload. `shop.js` is the customer website's own small script; `totals.js` is the on-screen copy of `OrderTotals.php`; `areas.js` draws areas; `assign.js` ticks products.
+- `resources/views/components` building blocks; `resources/views/partner` and `resources/views/trip` (delivery man) and `resources/views/shop` (customer), `supplier` and `admin` pages; `resources/js` forms, order form, prices, maps, the delivery man's pages, live reload. `shop.js` is the customer website's own small script; `totals.js` is the on-screen copy of `OrderTotals.php`; `areas.js` draws areas; `assign.js` ticks products; `smooth.js` the loading bar and forms above the keyboard.
 - `tests/Feature` runs against real PostgreSQL through the website's own database role.
 
 ## Rules that must hold
@@ -76,6 +76,7 @@ First-time setup is in `README.md`.
 - **The admin** reaches only products, who sells what, partners, partner logins, areas and `requests`, never a partner's business data or cost prices. An area with customers or orders cannot move to another partner. A moved area loses its delivery cost.
 - The service worker keeps only scripts, fonts and pictures. Never let it keep a page: pages hold names and amounts.
 - A trip takes one or more areas of one day and slot (`area_ids`). `trips.area_id` is only the first; show `trips.area_names`, and an order's own area for each stop.
+- Links are fetched when a finger touches them (speculation rules in `base.blade.php`), so a GET must never change anything. `DropPrefetched` throws fetched pages away after every save.
 - Lock order: trip, then order, then customer. Every trip action starts with `TripService::lock($id, [stages])`.
 - A key that comes again with other input is refused, never answered with the first result.
 - Trip stages: collecting → delivering → submitted → closed. A declined or withdrawn settlement goes back to delivering.

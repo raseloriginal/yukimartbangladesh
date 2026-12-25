@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\DropPrefetched;
 use App\Http\Middleware\EnglishDigits;
 use App\Http\Middleware\ForgetDbUser;
 use App\Http\Middleware\Role;
@@ -16,7 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(EnglishDigits::class);
         $middleware->web(prepend: [ForgetDbUser::class]);
         // A new password logs out that person's other phones.
-        $middleware->web(append: [AuthenticateSession::class]);
+        $middleware->web(append: [AuthenticateSession::class, DropPrefetched::class]);
         $middleware->alias(['role' => Role::class, 'shop' => Shop::class]);
         // A page of a panel, opened without a login, asks for the login of that panel.
         $middleware->redirectGuestsTo(fn () => route('login', panel() ?? 'partner'));

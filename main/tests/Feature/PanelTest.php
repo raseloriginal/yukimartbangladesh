@@ -254,4 +254,11 @@ class PanelTest extends TestCase
         $this->get('/partner/login')->assertSee('/partner/app.webmanifest')->assertSee('/sw.js?v=');
         $this->assertSame([], $this->get('/offline')->assertOk()->assertSee(t('offline.title'))->headers->getCookies()); // kept on phones, so nothing personal
     }
+
+    public function test_a_saved_change_throws_away_pages_fetched_ahead(): void
+    {
+        $one = $this->shop();
+        $this->actingAs($one->owner)->get('/partner/products')->assertHeaderMissing('Clear-Site-Data')->assertSee('speculationrules');
+        $this->save($one->owner, "/partner/products/$one->rice", ['selling_price' => '71'])->assertOk()->assertHeader('Clear-Site-Data', '"prefetchCache"');
+    }
 }

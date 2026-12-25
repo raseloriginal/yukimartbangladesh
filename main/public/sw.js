@@ -10,6 +10,8 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
     event.waitUntil(caches.keys()
         .then((names) => Promise.all(names.filter((name) => name.startsWith('yukimart-') && name !== CACHE).map((name) => caches.delete(name))))
+        // The page is asked for at once, while this script is still starting.
+        .then(() => self.registration.navigationPreload?.enable())
         .then(() => self.clients.claim()));
 });
 
@@ -18,7 +20,7 @@ self.addEventListener('fetch', (event) => {
     const url = new URL(request.url);
     if (request.method !== 'GET' || url.origin !== location.origin) return;
     if (request.mode === 'navigate') {
-        event.respondWith(fetch(request).catch(() => caches.match('/offline', { cacheName: CACHE })));
+        event.respondWith(Promise.resolve(event.preloadResponse).then((early) => early ?? fetch(request)).catch(() => caches.match('/offline', { cacheName: CACHE })));
     } else if (KEEP.test(url.pathname)) {
         event.respondWith(caches.open(CACHE).then(async (cache) => {
             const kept = await cache.match(request);

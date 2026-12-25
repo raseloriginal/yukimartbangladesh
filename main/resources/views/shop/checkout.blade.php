@@ -41,7 +41,7 @@
     </form>
     <x-slot:footer><button form="checkout" class="btn min-h-13 text-[18px]">{{ t('shop.place') }}</button></x-slot:footer>
     <x-slot:dialogs>
-        <dialog id="slot-closed" aria-labelledby="slot-closed-title" class="mx-auto mt-auto mb-0 max-h-[90dvh] w-full max-w-[560px] overflow-y-auto rounded-t-[14px] bg-white px-4 py-5 text-ink backdrop:bg-ink/60 lg:mb-auto lg:rounded-[14px]">
+        <dialog id="slot-closed" aria-labelledby="slot-closed-title" class="dialog">
             <div class="flex flex-col gap-3.5">
                 <div class="flex gap-3 rounded-box border border-marigold bg-marigold-light px-3.5 py-3"><x-icon name="alert" class="mt-1" /><div><h2 id="slot-closed-title" class="text-[20px]"></h2><p>{{ t('shop.closed_help') }}</p></div></div>
                 <div data-next-slots class="flex flex-col gap-2"></div>
