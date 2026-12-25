@@ -1,0 +1,69 @@
+# Whatever reaches the branch "live" is tested, and goes to the live server only if every test passes.
+# Needs two secrets, printed by deploy/server-setup.sh: DEPLOY_SERVER and DEPLOY_KEY.
+name: Live
+
+on:
+  push:
+    branches: [live]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live
+  cancel-in-progress: false
+
+jobs:
+  live:
+    runs-on: ubuntu-24.04 # has PHP 8.3 and PostgreSQL 16
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Build
+        working-directory: main
+        run: |
+          composer install --no-interaction --no-progress
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Test
+        run: |
+          sudo systemctl start postgresql
+          export DB_OWNER_PASSWORD=owner-test DB_PASSWORD=app-test
+          sudo -u postgres env DB_OWNER_PASSWORD=$DB_OWNER_PASSWORD DB_PASSWORD=$DB_PASSWORD bash < scripts/setup-db.sh
+          cd main
+          sed -E "s/^(DB_PASSWORD)=.*/\1=$DB_PASSWORD/; s/^(DB_OWNER_PASSWORD)=.*/\1=$DB_OWNER_PASSWORD/; s/^(SEED_PASSWORD)=.*/\1=12345678/" .env.example > .env
+          php artisan key:generate
+          vendor/bin/pint --test
+          php artisan test
+          cd ../realtime && npm test
+
+      - name: Pack
+        run: |
+          rm main/.env
+          composer install --working-dir=main --no-dev --optimize-autoloader --no-interaction --no-progress
+          rm -f main/bootstrap/cache/*.php
+          tar czf "$RUNNER_TEMP/version.tar.gz" --exclude=main/node_modules --exclude=main/tests --exclude='main/storage/*' main realtime
+
+      - name: Send to the live server
+        env:
+          DEPLOY_SERVER: ${{ secrets.DEPLOY_SERVER }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+        run: |
+          test -n "$DEPLOY_SERVER" -a -n "$DEPLOY_KEY" || { echo '::error::Add the secrets DEPLOY_SERVER and DEPLOY_KEY first. deploy/server-setup.sh prints them.'; exit 1; }
+          umask 077
+          mkdir -p ~/.ssh
+          echo "$DEPLOY_SERVER" > ~/.ssh/known_hosts
+          echo "$DEPLOY_KEY" > ~/.ssh/live
+          host=${DEPLOY_SERVER%% *} port=22
+          if [[ $host == \[* ]]; then port=${host##*:}; host=${host#[}; host=${host%%]*}; fi
+          ssh -i ~/.ssh/live -p "$port" -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o ConnectTimeout=20 yukimart@"$host" < "$RUNNER_TEMP/version.tar.gz"
+
+      - name: Check that it answers
+        run: curl -fsS --retry 5 --retry-all-errors --retry-delay 5 -o /dev/null https://yukimart.normaldesk.site/login

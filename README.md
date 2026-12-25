@@ -63,6 +63,35 @@ All use your `SEED_PASSWORD`. Numbers start with 010, which no operator uses, so
 | Supplier, রহমান স্টোর | 01052345671 |
 | Supplier, মায়ের দোয়া স্টোর | 01052345672 |
 
+## Live server (CloudPanel) and automatic deployment
+
+Whatever reaches the branch `live` on GitHub is tested, and goes to https://yukimart.normaldesk.site only if every test
+passes. If a step on the server fails, the version before it is put back. The database is saved before each deployment
+(the last 10 are kept in `/home/yukimart/deploy/backups`, on the same server).
+
+Once, to prepare it:
+
+1. DNS: an A record `yukimart.normaldesk.site` with the server's IP address. With Cloudflare: "DNS only".
+2. On the server, as root:
+
+   ```
+   git clone https://github.com/raseloriginal/yukimartbangladesh /root/yukimart-setup
+   bash /root/yukimart-setup/deploy/server-setup.sh yukimart.normaldesk.site
+   ```
+
+   It makes the CloudPanel site, PostgreSQL, the passwords, the realtime service, the certificate, and a key that can only
+   deliver a new version. It is safe to run again.
+3. In GitHub, Settings → Secrets and variables → Actions: add `DEPLOY_SERVER` and `DEPLOY_KEY`, which the script printed.
+4. Make the branch `live` from the version you want online. The Actions page shows the progress.
+5. Make the first admin, on the server:
+
+   ```
+   cd /home/yukimart/htdocs/yukimart.normaldesk.site && sudo -u yukimart php8.3 artisan yukimart:admin 01XXXXXXXXX "নাম"
+   ```
+
+Later: bring your changes into `live`, and they go online. GitHub's machines must be able to reach the server's SSH port.
+If you change files in `deploy/`, pull in `/root/yukimart-setup` and run the setup script again.
+
 ## The first admin on a live server
 
 Do not load the sample data there. Make the Super Admin login on the server; the password is shown once:

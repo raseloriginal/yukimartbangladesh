@@ -27,6 +27,8 @@ php artisan yukimart:admin 01XXXXXXXXX "Name"          # the first admin, or a n
 
 Realtime: `cd realtime && npm start`, `npm test`. The website works without it (pages check once a minute).
 
+Live: a push to the branch `live` runs `.github/workflows/live.yml` (tests, then `deploy/receive.sh` on the CloudPanel server). `deploy/server-setup.sh` prepares the server, `deploy/nginx.tpl` is its site template. Never push to `live` unless the owner asks. Every route needs its own name, because the live server caches the routes.
+
 First-time setup is in `README.md`.
 
 ## Folder structure (`main/`)

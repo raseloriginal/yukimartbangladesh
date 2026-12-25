@@ -94,4 +94,10 @@ class LoginTest extends TestCase
         $this->attempt('01012000001', self::PASSWORD)->assertSessionHas('error', t('login.wrong'));
         $this->attempt('01012000001', $password)->assertRedirect('/');
     }
+
+    /** The live server keeps the routes in a cache, which needs a different name for each. */
+    public function test_the_routes_can_be_cached(): void
+    {
+        $this->assertNotEmpty(app('router')->getRoutes()->compile()['compiled']);
+    }
 }
