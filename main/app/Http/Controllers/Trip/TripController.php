@@ -28,7 +28,7 @@ class TripController extends Controller
     public function mine()
     {
         return view('trip.mine', [
-            'trips' => Trip::with('area', 'settlement')->where('stage', '<>', 'closed')->withCount('orders')->orderBy('delivery_date')->orderBy('slot_starts_at')->get(),
+            'trips' => Trip::with('settlement')->where('stage', '<>', 'closed')->withCount('orders')->orderBy('delivery_date')->orderBy('slot_starts_at')->get(),
         ]);
     }
 
@@ -120,7 +120,7 @@ class TripController extends Controller
     public function deliveries(int $id)
     {
         $trip = $this->open($id, 'delivering');
-        $orders = $trip->orders()->select('orders.*')->withDues()->with('items')->get();
+        $orders = $trip->orders()->select('orders.*')->withDues()->with('items', 'area')->get();
 
         return view('trip.deliveries', ['trip' => $trip, 'left' => $orders->where('status', 'out_for_delivery')->values(),
             'finished' => $orders->where('status', '<>', 'out_for_delivery')->values(), 'returnsDone' => TripGoods::of($trip)->every->returnsDone()]);
@@ -250,7 +250,7 @@ class TripController extends Controller
     /** His own trip, on the page that fits its stage. Otherwise go to the page that does. */
     private function open(int $id, string ...$stages): Trip
     {
-        $trip = Trip::with('area', 'settlement')->findOrFail($id);
+        $trip = Trip::with('settlement')->findOrFail($id);
         if (! in_array($trip->stage, $stages, true)) {
             if ($trip->stage === 'closed') {
                 session()->flash('ok', t('settle.closed'));
@@ -263,7 +263,7 @@ class TripController extends Controller
 
     private function findOrder(Trip $trip, int $id): Order
     {
-        return $trip->orders()->select('orders.*')->withDues()->with('items.product', 'customer')->findOrFail($id);
+        return $trip->orders()->select('orders.*')->withDues()->with('items.product', 'customer', 'area')->findOrFail($id);
     }
 
     private function products(Collection $goods): Collection

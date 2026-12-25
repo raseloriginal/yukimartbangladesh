@@ -9,17 +9,12 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-/** One delivery man, one area, one slot. Stages: collecting, delivering, submitted, closed. */
+/** One delivery man, one or more areas, one slot. Stages: collecting, delivering, submitted, closed. */
 class Trip extends Model
 {
     use BelongsToPartner;
 
     protected $casts = ['delivery_date' => 'date'];
-
-    public function area(): BelongsTo
-    {
-        return $this->belongsTo(Area::class);
-    }
 
     public function man(): BelongsTo
     {
@@ -63,7 +58,7 @@ class Trip extends Model
     /** উপশহর, আজ বিকেল 4টা–6টা */
     public function label(): string
     {
-        return $this->area->name.', '.$this->slotLabel();
+        return $this->area_names.', '.$this->slotLabel();
     }
 
     /** Where the delivery man continues. */

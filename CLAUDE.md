@@ -75,6 +75,7 @@ First-time setup is in `README.md`.
 - **Suppliers** only read: their own ledger rows and cost prices. Product names come from `app.supplier_goods()`, because `products` holds the selling price. They also read the note of a payment.
 - **The admin** reaches only products, who sells what, partners, partner logins, areas and `requests`, never a partner's business data or cost prices. An area with customers or orders cannot move to another partner. A moved area loses its delivery cost.
 - The service worker keeps only scripts, fonts and pictures. Never let it keep a page: pages hold names and amounts.
+- A trip takes one or more areas of one day and slot (`area_ids`). `trips.area_id` is only the first; show `trips.area_names`, and an order's own area for each stop.
 - Lock order: trip, then order, then customer. Every trip action starts with `TripService::lock($id, [stages])`.
 - A key that comes again with other input is refused, never answered with the first result.
 - Trip stages: collecting → delivering → submitted → closed. A declined or withdrawn settlement goes back to delivering.

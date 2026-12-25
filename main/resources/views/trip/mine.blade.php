@@ -6,7 +6,7 @@
         @php($go = $trip->settlement?->status === 'declined' && $trip->stage === 'delivering' ? 'declined' : $trip->stage)
         <article class="flex flex-col gap-3">
             <div class="overflow-hidden rounded-box border-2 border-ink bg-white">
-                <div class="px-4 py-3.5"><h2 class="text-[28px] leading-tight">{{ $trip->area->name }}</h2><p class="text-[19px] font-semibold">{{ $trip->slotLabel() }}</p></div>
+                <div class="px-4 py-3.5"><h2 class="text-[28px] leading-tight">{{ $trip->area_names }}</h2><p class="text-[19px] font-semibold">{{ $trip->slotLabel() }}</p></div>
                 <div class="flex items-center justify-between border-t border-line px-4 py-2.5"><span class="text-[17px]">{{ t('mine.orders') }}</span><b class="text-[30px] leading-tight">{{ t('count', ['n' => $trip->orders_count]) }}</b></div>
                 <div class="flex items-center justify-between border-t border-line px-4 py-2.5"><span class="text-[17px]">{{ t('mine.cash') }}</span><b class="text-[30px] leading-tight">{{ taka($trip->cash()) }}</b></div>
             </div>

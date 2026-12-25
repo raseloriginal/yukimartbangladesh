@@ -281,7 +281,7 @@ class SeparationTest extends TestCase
         $user = $s->owner->id;
         $man = $s->man->id;
         $order = $db->table('orders')->where($p)->value('id') ?? $this->webOrder($s, [$s->rice => 1]);
-        $trip = $db->table('trips')->insertGetId($p + ['area_id' => $s->area, 'delivery_date' => now(), 'slot_name' => 'x', 'slot_starts_at' => '10:00', 'slot_ends_at' => '12:00', 'delivery_man_id' => $man, 'created_by' => $user]);
+        $trip = $db->table('trips')->insertGetId($p + ['area_id' => $s->area, 'area_names' => 'x', 'delivery_date' => now(), 'slot_name' => 'x', 'slot_starts_at' => '10:00', 'slot_ends_at' => '12:00', 'delivery_man_id' => $man, 'created_by' => $user]);
         $lot = $db->table('lots')->insertGetId($p + ['point_id' => $s->store, 'product_id' => $s->rice, 'quantity' => 1, 'remaining' => 1, 'total_cost' => 1, 'remaining_cost' => 1, 'bought_on' => now()]);
         $t = $p + ['trip_id' => $trip];
         $u = $t + ['user_id' => $user];

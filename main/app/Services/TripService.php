@@ -19,16 +19,16 @@ class TripService
 
     public function __construct(private Stock $stock) {}
 
-    /** Takes every confirmed order of this area, day and slot. Two people sending at once never take the same order. */
+    /** Takes every confirmed order of these areas, day and slot. Two people sending at once never take the same order. */
     public function dispatch(string $key, array $input): int
     {
         return Once::run($key, 'trip.dispatch', function () use ($input) {
-            $area = Area::findOrFail($input['area_id']);
+            $areas = Area::orderBy('id')->findOrFail($input['area_ids'])->keyBy('id');
             $slot = Slot::findOrFail($input['slot_id']);
             $man = User::where(['role' => 'delivery_man', 'active' => true])->findOrFail($input['delivery_man_id']);
 
             // The second of two dispatches waits here, then finds the orders already gone.
-            $orders = self::waiting($input['date'], $slot->id)->where('area_id', $area->id)->orderBy('id')->lockForUpdate()->get();
+            $orders = self::waiting($input['date'], $slot->id)->whereIn('area_id', $areas->keys())->orderBy('id')->lockForUpdate()->get();
             if ($orders->isEmpty()) {
                 throw new UserError(t('errors.nothing_to_send'));
             }
@@ -39,8 +39,9 @@ class TripService
             if (Trip::where('delivery_man_id', $man->id)->where('stage', '<>', 'closed')->count() >= self::OPEN_TRIPS_PER_MAN) {
                 throw new UserError(t('errors.two_trips', ['name' => $man->name]), 'delivery_man_id');
             }
+            $with = $areas->only($orders->pluck('area_id')->all()); // a chosen area without orders is left out
             $trip = Trip::create([
-                'area_id' => $area->id, 'delivery_date' => $input['date'], 'delivery_man_id' => $man->id, 'created_by' => auth()->id(), 'stage' => 'collecting',
+                'area_id' => $with->first()->id, 'area_names' => $with->pluck('name')->join(', '), 'delivery_date' => $input['date'], 'delivery_man_id' => $man->id, 'created_by' => auth()->id(), 'stage' => 'collecting',
                 'slot_name' => $slot->name, 'slot_starts_at' => $slot->starts_at, 'slot_ends_at' => $slot->ends_at,
             ]);
             $this->addCashEntry($trip, 'opening', $input['opening_cash']);

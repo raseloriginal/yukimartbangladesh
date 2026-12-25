@@ -157,7 +157,7 @@ if (box) {
     }).catch(() => {});
 }
 
-/** P4: tap an area to see its orders. The chosen one is filled, the others have a dashed line. */
+/** P4: tap areas to put them in one trip. The chosen ones are filled, the others have a dashed line. */
 if (areas) {
     leaflet(areas, areas.dataset.tiles).then(([L, map]) => {
         L.control.zoom({ position: 'bottomright' }).addTo(map);

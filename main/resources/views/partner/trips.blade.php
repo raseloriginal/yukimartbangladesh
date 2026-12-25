@@ -11,7 +11,7 @@
             @endphp
             <article class="card">
                 <div class="flex flex-wrap items-center gap-x-8 gap-y-3 px-4 pt-3.5">
-                    <div class="flex-1 basis-56"><h3 class="text-[20px] font-bold">{{ $trip->area->name }}</h3><p>{{ $trip->slotLabel() }}, {{ $name }}</p></div>
+                    <div class="flex-1 basis-56"><h3 class="text-[20px] font-bold">{{ $trip->area_names }}</h3><p>{{ $trip->slotLabel() }}, {{ $name }}</p></div>
                     <div><div class="text-[14px] text-slate">{{ t('trips.finished') }}</div><b class="text-[18px]">{{ t('trips.finished_of', ['all' => $totals->orders, 'n' => $totals->finished]) }}</b></div>
                     <div><div class="text-[14px] text-slate">{{ t('trips.cash') }}</div><b class="text-[18px]">{{ taka($totals->opening) }}</b></div>
                     @if ($step < 3)<button type="button" data-open="cash" data-action="{{ route('trips.cash', $trip->id) }}" data-fill="{{ json_encode(['ask' => t('trips.add_cash_to', ['name' => $name])]) }}" class="btn btn-2 max-lg:w-full">{{ t('trips.add_cash') }}</button>@endif
@@ -42,7 +42,7 @@
                         @foreach ($past as $trip)
                             <tr class="relative">
                                 <td class="py-1.5!"><div><a href="{{ route('trips.show', $trip->id) }}" class="font-bold after:absolute after:inset-0">{{ day_label($trip->delivery_date) }}</a><div class="text-[14px] text-slate">{{ slot_label($trip->slot_name, $trip->slot_starts_at, $trip->slot_ends_at) }}</div></div></td>
-                                <td data-label="{{ t('trips.area') }}">{{ $trip->area->name }}</td><td data-label="{{ t('trips.man') }}">{{ $trip->man->name }}</td>
+                                <td data-label="{{ t('trips.area') }}">{{ $trip->area_names }}</td><td data-label="{{ t('trips.man') }}">{{ $trip->man->name }}</td>
                                 <td class="num" data-label="{{ t('trips.orders') }}">{{ t('count', ['n' => $trip->orders_count]) }}</td><td class="num font-bold" data-label="{{ t('trips.handed_in') }}">{{ taka($trip->settlement->cash_in_hand) }}</td>
                                 <td data-label="{{ t('trips.result') }}"><x-result :difference="$trip->settlement->difference" /></td>
                             </tr>

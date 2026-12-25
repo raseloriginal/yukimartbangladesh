@@ -35,11 +35,14 @@ class TripController extends Controller
         $slot = $slots->firstWhere('id', $request->integer('slot'))
             ?? $slots->firstWhere('id', $waiting->where('date', $date)->first()?->slot_id) ?? $slots->first();
         $counts = $waiting->where('date', $date)->where('slot_id', $slot?->id)->pluck('n', 'area_id');
-        $area = $areas->firstWhere('id', $request->integer('area')) ?? $areas->firstWhere('id', $counts->keys()->first()) ?? $areas->first();
+        $chosen = $areas->whereIn('id', array_map(intval(...), explode(',', (string) $request->query('areas'))))->values();
+        if ($chosen->isEmpty()) {
+            $chosen = collect([$areas->firstWhere('id', $counts->keys()->first()) ?? $areas->first()])->filter();
+        }
 
         return view('partner.dispatch', [
-            'days' => $days, 'slots' => $slots, 'areas' => $areas, 'date' => $date, 'slot' => $slot, 'area' => $area, 'counts' => $counts,
-            'orders' => $area && $slot ? TripService::waiting($date, $slot->id)->where('area_id', $area->id)->with('items')->orderBy('number')->get() : collect(),
+            'days' => $days, 'slots' => $slots, 'areas' => $areas, 'date' => $date, 'slot' => $slot, 'chosen' => $chosen, 'counts' => $counts,
+            'orders' => $chosen->isNotEmpty() && $slot ? TripService::waiting($date, $slot->id)->whereIn('area_id', $chosen->pluck('id'))->with('items', 'area')->orderBy('area_id')->orderBy('number')->get() : collect(),
             'closesAt' => $slot ? app(Slots::class)->openForCustomersUntil($slot, $date) : null,
             'men' => User::where('role', 'delivery_man')->where('active', true)->orderBy('id')->get(),
             'busy' => Trip::where('stage', '<>', 'closed')->groupBy('delivery_man_id')->selectRaw('delivery_man_id, count(*) as n')->pluck('n', 'delivery_man_id'),
@@ -49,12 +52,12 @@ class TripController extends Controller
     public function dispatch(Request $request, TripService $trips)
     {
         $this->check($request, [
-            'date' => ['required', 'date_format:Y-m-d'], 'slot_id' => ['required', 'integer'], 'area_id' => ['required', 'integer'],
+            'date' => ['required', 'date_format:Y-m-d'], 'slot_id' => ['required', 'integer'], 'area_ids' => ['required', 'array', 'max:100'], 'area_ids.*' => ['integer'],
             'delivery_man_id' => ['required', 'integer'], 'opening_cash' => ['required', $this->takaRule(0)],
             'seen_count' => ['required', 'integer'], 'seen_total' => ['required', 'integer'],
         ]);
         $trips->dispatch((string) $request->input('_key'), [
-            'date' => $request->date, 'slot_id' => $request->integer('slot_id'), 'area_id' => $request->integer('area_id'),
+            'date' => $request->date, 'slot_id' => $request->integer('slot_id'), 'area_ids' => collect($request->area_ids)->map(intval(...))->unique()->sort()->values()->all(),
             'delivery_man_id' => $request->integer('delivery_man_id'), 'opening_cash' => Input::taka($request->opening_cash),
             'seen_count' => $request->integer('seen_count'), 'seen_total' => $request->integer('seen_total'),
         ]);
@@ -64,11 +67,11 @@ class TripController extends Controller
 
     public function index()
     {
-        $open = Trip::with('area', 'man', 'settlement')->where('stage', '<>', 'closed')->orderBy('delivery_date')->orderBy('id')->get();
+        $open = Trip::with('man', 'settlement')->where('stage', '<>', 'closed')->orderBy('delivery_date')->orderBy('id')->get();
 
         return view('partner.trips', [
             'open' => $open->map(fn (Trip $trip) => ['trip' => $trip, 'totals' => TripTotals::of($trip)]),
-            'past' => Trip::with('area', 'man', 'settlement')->withCount('orders')->where('stage', 'closed')->orderByDesc('id')->paginate(30),
+            'past' => Trip::with('man', 'settlement')->withCount('orders')->where('stage', 'closed')->orderByDesc('id')->paginate(30),
         ]);
     }
 
@@ -83,7 +86,7 @@ class TripController extends Controller
     /** P6, for a settlement waiting for the partner and for a closed trip. */
     public function show(int $id)
     {
-        $trip = Trip::with('area', 'man', 'settlement', 'settlementEvents')->findOrFail($id);
+        $trip = Trip::with('man', 'settlement', 'settlementEvents')->findOrFail($id);
         if (! in_array($trip->stage, ['submitted', 'closed'], true)) {
             return redirect()->route('trips');
         }

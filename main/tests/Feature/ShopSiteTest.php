@@ -213,7 +213,7 @@ class ShopSiteTest extends TestCase
     public function test_a_web_order_after_the_dispatch_waits_for_a_second_trip(): void
     {
         $one = $this->shop();
-        $send = fn () => $this->save($one->owner, '/partner/dispatch', ['area_id' => $one->area, 'date' => now()->toDateString(), 'slot_id' => $one->afternoon,
+        $send = fn () => $this->save($one->owner, '/partner/dispatch', ['area_ids' => [$one->area], 'date' => now()->toDateString(), 'slot_id' => $one->afternoon,
             'delivery_man_id' => $one->man->id, 'opening_cash' => '0', 'seen_count' => 1, 'seen_total' => 9000]);
         $this->phoneOrder($one, [$one->rice => 1], 9000)->assertOk();
         $send()->assertOk();

@@ -2,7 +2,7 @@
 <x-trip-page :title="$order->name" :help="t('orders.number', ['n' => $order->number])" :back="route('trip.deliveries', $trip->id)">
     @unless ($open)<x-slot:action><x-status :status="$order->status" /></x-slot:action>
     @endunless
-    <div class="flex items-start justify-between gap-3"><div class="min-w-0"><b class="text-[18px]">{{ $order->address }}</b><p>{{ $order->landmark }}</p></div><a href="tel:{{ $order->phone }}" aria-label="{{ t('call') }}" class="btn btn-2 size-14 flex-none px-0"><x-icon name="phone" size="24" /></a></div>
+    <div class="flex items-start justify-between gap-3"><div class="min-w-0"><b class="text-[18px]">{{ $order->area->name }}, {{ $order->address }}</b><p>{{ $order->landmark }}</p></div><a href="tel:{{ $order->phone }}" aria-label="{{ t('call') }}" class="btn btn-2 size-14 flex-none px-0"><x-icon name="phone" size="24" /></a></div>
     @if ($order->lat !== null)
         <p class="flex items-center gap-1.5 font-semibold text-green"><x-icon name="check-circle" />{{ t('door.location_saved_chip') }}</p>
     @elseif ($open)

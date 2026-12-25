@@ -17,9 +17,30 @@ class TripTest extends TestCase
         $orders = $this->owner()->table('orders')->where(['partner_id' => $s->partner, 'status' => 'confirmed', 'area_id' => $s->area, 'slot_id' => $s->afternoon])->get();
 
         return $this->save($by ?? $s->owner, '/partner/dispatch', $more + [
-            'date' => now()->toDateString(), 'slot_id' => $s->afternoon, 'area_id' => $s->area, 'delivery_man_id' => $s->man->id, 'opening_cash' => (string) $openingTaka,
+            'date' => now()->toDateString(), 'slot_id' => $s->afternoon, 'area_ids' => [$s->area], 'delivery_man_id' => $s->man->id, 'opening_cash' => (string) $openingTaka,
             'seen_count' => $orders->count(), 'seen_total' => $orders->sum('total'),
         ], $key);
+    }
+
+    public function test_one_trip_takes_the_orders_of_several_areas(): void
+    {
+        [$s, $other] = [$this->shop('1'), $this->shop('2')];
+        $a = $this->ready($s, [$s->rice => 1]);
+        $b = $this->ready($s, [$s->rice => 2], 0, ['area_id' => $s->areaNoCost]);
+        $this->actingAs($s->owner)->get('/partner/dispatch')->assertOk()->assertSee('name="seen_count" value="1"', false); // starts with one area
+        $this->get("/partner/dispatch?areas=$s->area,$s->areaNoCost,$other->area")->assertOk()->assertSee('name="seen_count" value="2"', false)->assertSee('Area A, Area B');
+        $both = ['area_ids' => [$s->areaNoCost, $s->area], 'seen_count' => 2, 'seen_total' => 9000 + 16000];
+        $this->dispatchTrip($s, 0, ['area_ids' => [$s->area, $other->area]])->assertNotFound(); // another partner's area
+        $this->dispatchTrip($s, 0, ['seen_count' => 1] + $both)->assertUnprocessable();
+        $this->dispatchTrip($s, 0, $both)->assertOk();
+        $trip = $this->owner()->table('trips')->sole();
+        $this->assertSame(['Area A, Area B', 2], [$trip->area_names, $this->owner()->table('orders')->where(['trip_id' => $trip->id, 'status' => 'dispatched'])->whereIn('id', [$a, $b])->count()]);
+        $this->actingAs($s->man)->get('/trip')->assertOk()->assertSee('Area A, Area B');
+        $this->save($s->man, "/trip/$trip->id/collect/$s->supplier1", ['quantity' => [$s->rice => 3], 'before' => [$s->rice => 0], 'price' => [$s->rice => 6200]])->assertOk();
+        $this->owner()->table('trips')->update(['stage' => 'delivering']);
+        $this->owner()->table('orders')->whereNotNull('trip_id')->update(['status' => 'out_for_delivery']);
+        $this->actingAs($s->man)->get("/trip/$trip->id/deliveries")->assertOk()->assertSee('Area A, House 1')->assertSee('Area B, House 1');
+        $this->actingAs($s->man)->get("/trip/$trip->id/orders/$b")->assertOk()->assertSee('Area B, House 1');
     }
 
     private function trip(object $s, int $openingTaka = 0): int
