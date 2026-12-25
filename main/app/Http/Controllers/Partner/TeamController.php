@@ -14,11 +14,11 @@ use Illuminate\Support\Facades\DB;
 class TeamController extends Controller
 {
     /** The password leaves the server once, in this reply. Only its hash is kept. */
-    public static function passwordReply(string $name, string $phone, string $password): JsonResponse
+    public static function passwordReply(string $name, string $phone, string $password, array $more = []): JsonResponse
     {
         return response()->json([
             'message' => t('password.ready'),
-            'login' => ['name' => $name, 'phone' => phone_label($phone), 'password' => substr($password, 0, 4).'-'.substr($password, 4), 'url' => route('login')],
+            'login' => $more + ['name' => $name, 'phone' => phone_label($phone), 'password' => substr($password, 0, 4).'-'.substr($password, 4), 'url' => route('login')],
         ])->header('Cache-Control', 'no-store');
     }
 

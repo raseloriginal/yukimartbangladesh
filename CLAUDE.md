@@ -6,7 +6,7 @@ Home-delivery platform for local partners in Bangladesh. Interface in Bangla, di
 
 | Folder | What | State |
 |---|---|---|
-| `main/` | PHP 8.3 (Laravel, MVC), Tailwind, PostgreSQL 16. Owns every order, stock and money action. | Phases 1 to 3 done |
+| `main/` | PHP 8.3 (Laravel, MVC), Tailwind, PostgreSQL 16. Owns every order, stock and money action. | All 4 phases done |
 | `realtime/` | Node.js, no packages. Tells open screens that something changed (server-sent events). No database, no names, no amounts. | Done |
 | `automation/` | Python, for later automation. | Not started |
 
@@ -22,6 +22,7 @@ php artisan migrate:fresh --database=owner --seed      # wipe the dev database a
 php artisan serve
 php artisan test                                       # uses the separate database yukimart_test
 vendor/bin/pint                                        # format PHP
+php artisan yukimart:admin 01XXXXXXXXX "Name"          # the first admin, or a new password for one
 ```
 
 Realtime: `cd realtime && npm start`, `npm test`. The website works without it (pages check once a minute).
@@ -37,10 +38,12 @@ First-time setup is in `README.md`.
 - `app/Services/TripService.php` dispatch, collection, outside purchase; `DeliveryService.php` the door, payments, returns; `SettlementService.php`; `LedgerService.php` money received and paid by the partner; `Stock.php` the only place that moves goods and supplier payables.
 - `app/Services/TripGoods.php` units per product on a trip; `TripTotals.php` the settlement numbers. Both are worked out from the rows, never stored until a settlement is submitted.
 - `app/Services/ShopService.php` the customer website: coupon, placing an order, check order. `Http/Middleware/Shop.php` finds the shop from `/{slug}`.
-- `app/Support/Limit.php` counts tries (logins, order lookups).
+- `app/Services/SupplierAccount.php` what a supplier sees. `AdminService.php` partners and areas; new partner logins are in `LoginService.php`.
+- `app/Http/Controllers/AppController.php` install manifests (one for the panels, one per shop) and the offline page; `public/sw.js` the service worker.
+- `app/Support/Limit.php` counts tries (logins, order lookups, web orders).
 - `app/Services/Live.php` tells `realtime/` after a commit.
 - `lang/bn/ui.php` **every** word a user reads, including errors and script messages.
-- `resources/views/components` building blocks; `resources/views/partner` and `resources/views/trip` (delivery man) and `resources/views/shop` (customer) pages; `resources/js` forms, order form, prices, maps, the delivery man's pages, live reload. `shop.js` is the customer website's own small script; `totals.js` is the on-screen copy of `OrderTotals.php`.
+- `resources/views/components` building blocks; `resources/views/partner` and `resources/views/trip` (delivery man) and `resources/views/shop` (customer), `supplier` and `admin` pages; `resources/js` forms, order form, prices, maps, the delivery man's pages, live reload. `shop.js` is the customer website's own small script; `totals.js` is the on-screen copy of `OrderTotals.php`; `areas.js` draws areas.
 - `tests/Feature` runs against real PostgreSQL through the website's own database role.
 
 ## Rules that must hold
@@ -55,7 +58,11 @@ First-time setup is in `README.md`.
 - A web order never changes a saved customer and never reveals that the number is known. A web order without a location takes the saved pin only when the address is the same.
 - Guests have no user, so a web order keeps its key in `orders.web_key` instead of `Once`. A changed form with a used key shows the first order.
 - Check order limits: 10 new lookups an hour per phone, 60 per IP. The same number in the same browser is not counted again.
-- A shop's slug never changes, and new top-level routes must be added to `slug_not_reserved`.
+- Web orders: 5 an hour per phone number in one shop. Retries, refused orders and phone orders are not counted.
+- **Suppliers** only read: their own ledger rows and cost prices. Product names come from `app.supplier_goods()`, because `products` holds the selling price. They also read the note of a payment.
+- **The admin** reaches only partners, partner logins and areas, never a partner's business data. An area with customers or orders cannot move to another partner. A moved area loses its delivery cost.
+- The service worker keeps only scripts, fonts and pictures. Never let it keep a page: pages hold names and amounts.
+- A shop's slug never changes (a trigger stops even the admin), and new top-level routes must be added to `slug_not_reserved`.
 - Lock order: trip, then order, then customer. Every trip action starts with `TripService::lock($id, [stages])`.
 - A key that comes again with other input is refused, never answered with the first result.
 - Trip stages: collecting → delivering → submitted → closed. A declined or withdrawn settlement goes back to delivering.
@@ -77,7 +84,7 @@ First-time setup is in `README.md`.
 - Colour never carries meaning alone: add a word and an icon. Light theme only.
 - Build only what the owner's document describes. Work in phases and stop after each.
 
-## Agreed while planning (phase 2 and 3 lines are built)
+## Agreed while planning (all built)
 
 - Phase 2: at the door, money pays the current order first; only the extra clears old dues, oldest first. Receive payment also clears oldest first.
 - Phase 2: if an order shrinks after an outside purchase, hand back supplier units first. Only leftover outside units go to the own store or "kept by partner". The expense stays as paid, and the exact total is kept in paisa.

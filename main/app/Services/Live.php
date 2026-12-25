@@ -15,13 +15,18 @@ class Live
 {
     public static function changed(Trip $trip): void
     {
-        self::send(["partner.$trip->partner_id", "user.$trip->delivery_man_id"]);
+        self::send(["partner.$trip->partner_id", "user.$trip->delivery_man_id", "suppliers.$trip->partner_id"]);
     }
 
     /** An order came in from the customer website. */
     public static function newOrder(int $partner): void
     {
         self::send(["partner.$partner"]);
+    }
+
+    public static function supplierPaid(int $partner): void
+    {
+        self::send(["partner.$partner", "suppliers.$partner"]);
     }
 
     /** A signed pass for the browser: which channels it may listen to. */
@@ -31,7 +36,11 @@ class Live
         if (! config('app.realtime.url') || ! config('app.realtime.secret') || ! $user) {
             return null;
         }
-        $channel = in_array($user->role, ['partner', 'staff'], true) ? "partner.$user->partner_id" : "user.$user->id";
+        $channel = match ($user->role) {
+            'partner', 'staff' => "partner.$user->partner_id",
+            'supplier' => "suppliers.$user->partner_id",
+            default => "user.$user->id",
+        };
         $body = rtrim(strtr(base64_encode(json_encode(['channel' => $channel, 'until' => time() + 12 * 3600])), '+/', '-_'), '=');
 
         return $body.'.'.hash_hmac('sha256', $body, config('app.realtime.secret'));

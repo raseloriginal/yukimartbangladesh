@@ -14,6 +14,15 @@ use Illuminate\Support\Facades\DB;
 /** Money the partner receives or pays, outside a trip. Ledgers only ever get new rows. */
 class LedgerService
 {
+    /** How each supplier entry is shown. A correction is a return that was written too high. */
+    public const SUPPLIER_KINDS = ['collected' => 'taken', 'handed_back' => 'taken', 'returned' => 'returned', 'correction' => 'returned', 'paid' => 'paid'];
+
+    /** Units of goods in a supplier entry, seen from its kind. */
+    public static function units(object $row): int
+    {
+        return in_array($row->type, ['handed_back', 'correction'], true) ? -$row->quantity : $row->quantity;
+    }
+
     /** Clears the oldest order first. */
     public function receiveFromCustomer(int $id, string $key, int $amount, string $date, ?string $note): void
     {
@@ -47,6 +56,7 @@ class LedgerService
             }
             DB::table('supplier_ledger')->insert(['partner_id' => $supplier->partner_id, 'point_id' => $id, 'amount' => -$amount, 'type' => 'paid',
                 'entry_date' => $date, 'note' => $note, 'user_id' => auth()->id()]);
+            Live::supplierPaid($supplier->partner_id);
         });
     }
 

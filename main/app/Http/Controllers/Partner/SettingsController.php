@@ -44,7 +44,7 @@ class SettingsController extends Controller
     /** Always the website's own address (APP_URL), however this page was opened. */
     private function shopLink(): string
     {
-        return rtrim(config('app.url'), '/').'/'.auth()->user()->partner->slug;
+        return auth()->user()->partner->link();
     }
 
     /** An empty cost means "not set" and hides the area from customers. ৳0 is a real cost. */

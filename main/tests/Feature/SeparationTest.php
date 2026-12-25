@@ -159,11 +159,67 @@ class SeparationTest extends TestCase
         foreach ([$one->man, $one->supplierUser] as $user) {
             $this->actingAs($user)->get('/partner/orders')->assertForbidden();
             $home = $this->actingAs($user)->get('/');
-            $user === $one->man ? $home->assertRedirect('/trip') : $home->assertOk()->assertSee(t('later.panel'));
+            $home->assertRedirect($user === $one->man ? '/trip' : '/supplier');
             $this->asDb($user);
             $this->assertSame(0, DB::table('customers')->count());
-            $this->assertSame(0, DB::table('supplier_products')->count());
         }
+    }
+
+    public function test_a_supplier_reads_only_their_own_account_and_writes_nothing(): void
+    {
+        [$one, $two] = [$this->shop('1'), $this->shop('2')];
+        $this->phoneOrder($one, [$one->rice => 1], 9000)->assertOk();
+        $this->fillEmptyTables($one);
+        $this->fillEmptyTables($two);
+        $this->owner()->table('supplier_ledger')->insert(['partner_id' => $one->partner, 'point_id' => $one->supplier2, 'amount' => 5, 'type' => 'collected', 'entry_date' => now()]);
+
+        $this->asDb($one->supplierUser);
+        $open = ['partners' => 1, 'users' => 1, 'supplier_ledger' => 1, 'supplier_products' => 2];
+        foreach ($this->tables() as $table) {
+            $this->assertSame($open[$table] ?? 0, DB::table($table)->count(), $table);
+        }
+        $this->assertSame([$one->supplier1], DB::table('supplier_products')->distinct()->pluck('point_id')->all());
+        $this->assertSame(['id', 'name', 'unit', 'photo', 'active'], array_keys((array) DB::select('SELECT * FROM app.supplier_goods()')[0])); // no selling price
+        $this->assertSame(0, DB::table('supplier_products')->update(['cost_price' => 1]));
+        $this->assertRefused(fn () => DB::table('supplier_ledger')->insert(['partner_id' => $one->partner, 'point_id' => $one->supplier1, 'amount' => 5, 'type' => 'collected', 'entry_date' => now()]));
+
+        foreach ([$one->owner, $one->staff, $one->man] as $user) {
+            $this->actingAs($user)->get('/supplier')->assertForbidden();
+            $this->asDb($user);
+            $this->assertSame([], DB::select('SELECT * FROM app.supplier_goods()'));
+        }
+    }
+
+    public function test_the_admin_reaches_only_partners_their_logins_and_areas(): void
+    {
+        $one = $this->shop();
+        $admin = $this->admin();
+        $this->phoneOrder($one, [$one->rice => 1], 9000)->assertOk();
+        $this->fillEmptyTables($one);
+
+        $this->asDb($admin);
+        $open = ['partners' => 1, 'users' => 2, 'areas' => 2]; // the admin and the partner, not the partner's people
+        foreach ($this->tables() as $table) {
+            $this->assertSame($open[$table] ?? 0, DB::table($table)->count(), $table);
+        }
+        foreach (['staff', 'admin'] as $role) {
+            $this->assertRefused(fn () => DB::table('users')->insert(['partner_id' => $role === 'admin' ? null : $one->partner, 'role' => $role, 'name' => 'x', 'phone' => '01088888888', 'password' => 'x']));
+        }
+        $this->assertRefused(fn () => DB::table('partners')->update(['slug' => 'new-slug'])); // printed QR codes keep working
+        $this->actingAs($admin)->get('/partner/orders')->assertForbidden();
+        $this->actingAs($admin)->get('/')->assertRedirect('/admin/partners');
+
+        foreach ([$one->owner, $one->staff, $one->man, $one->supplierUser] as $user) {
+            foreach (['partners', 'partners/new', 'areas'] as $page) {
+                $this->actingAs($user)->get("/admin/$page")->assertForbidden();
+            }
+            $this->save($user, '/admin/partners', ['name' => 'x'])->assertForbidden();
+            $this->save($user, "/admin/areas/$one->area", ['name' => 'x'])->assertForbidden();
+            $this->save($user, "/admin/people/{$one->owner->id}/new-password")->assertForbidden();
+        }
+        $this->asDb($one->owner);
+        $this->assertRefused(fn () => DB::table('areas')->insert(['partner_id' => $one->partner, 'name' => 'x', 'boundary' => '[]']));
+        $this->assertRefused(fn () => DB::table('partners')->insert(['name' => 'x', 'owner_name' => 'x', 'phone' => '01088888888', 'slug' => 'xxx']));
     }
 
     public function test_ledgers_and_confirmed_settlements_cannot_be_rewritten(): void

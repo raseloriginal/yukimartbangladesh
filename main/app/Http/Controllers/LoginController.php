@@ -38,7 +38,8 @@ class LoginController extends Controller
             null => redirect()->route('login'),
             'partner', 'staff' => redirect()->route('orders'),
             'delivery_man' => redirect()->route('trips.mine'),
-            default => view('later'),
+            'supplier' => redirect()->route('supplier'),
+            'admin' => redirect()->route('admin.partners'),
         };
     }
 }

@@ -1,3 +1,4 @@
+import './pwa';
 import { clearErrors, showError } from './forms';
 import { orderTotals } from './totals';
 import { $, $$, T, clone, taka, text, uuid } from './util';

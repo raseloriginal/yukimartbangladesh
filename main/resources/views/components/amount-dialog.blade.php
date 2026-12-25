@@ -1,5 +1,5 @@
 {{-- Money received or paid: a full amount in one tap or any amount up to the limit. amount.js shows what is left. --}}
-@props(['id', 'title', 'action', 'max', 'label', 'over', 'left', 'save', 'done', 'quick' => null, 'dated' => false, 'question' => null])
+@props(['id', 'title', 'action', 'max', 'label', 'over', 'left', 'save', 'done', 'quick' => null, 'dated' => false, 'note' => null, 'question' => null])
 <x-dialog :$id :$title>
     <form data-ajax data-amount data-max="{{ $max }}" data-done="{{ $done }}" data-over="{{ $over }}" method="post" action="{{ $action }}" class="flex flex-col gap-4" novalidate>
         {{ $slot }}
@@ -15,7 +15,7 @@
         @if ($dated)
             <div class="grid grid-cols-2 gap-3">
                 <x-field name="date" type="date" :label="t('dues.date')" :value="now()->toDateString()" :max="now()->toDateString()" />
-                <x-field name="note" :label="t('dues.note')" maxlength="300" />
+                <x-field name="note" :label="$note ?? t('dues.note')" maxlength="300" />
             </div>
         @endif
         <div class="flex justify-between font-semibold"><span>{{ $left }}</span><b data-left>{{ taka($max) }}</b></div>

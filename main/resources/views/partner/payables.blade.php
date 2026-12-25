@@ -46,7 +46,7 @@
     </main>
     @if ($chosen && $owed->total > 0)
         <x-slot:dialogs>
-            <x-amount-dialog id="pay" :title="t('payables.pay_to', ['name' => $chosen->name])" :action="route('payables.pay', $chosen->id)" :max="$owed->total" dated :question="t('payables.how_much')"
+            <x-amount-dialog id="pay" :title="t('payables.pay_to', ['name' => $chosen->name])" :action="route('payables.pay', $chosen->id)" :max="$owed->total" dated :note="t('payables.note')" :question="t('payables.how_much')"
                 :label="t('payables.total')" :over="t('errors.over_payable', ['due' => taka($owed->total)])" :left="t('payables.left')" :save="t('payables.save')" done="gave"
                 :quick="($owed->old > 0 && $owed->today > 0 ? [t('payables.pay_old', ['amount' => taka($owed->old)]) => $owed->old] : []) + [t('payables.pay_all', ['amount' => taka($owed->total)]) => $owed->total]">
                 <div class="card"><x-total-row :label="t('payables.old')">{{ taka($owed->old) }}</x-total-row><x-total-row :label="t('payables.plus_today')">{{ taka($owed->today) }}</x-total-row>

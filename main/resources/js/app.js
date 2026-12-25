@@ -7,6 +7,8 @@ import './trip';
 import './trip-map';
 import './amount';
 import './live';
+import './areas';
+import './pwa';
 import { $, $$, T } from './util';
 
 // Product form: photo preview, new category, and a cost box for each supplier that carries it.

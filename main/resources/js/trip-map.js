@@ -1,3 +1,4 @@
+import { el, leaflet } from './leaflet';
 import { $, $$, text } from './util';
 
 const box = $('[data-trip-map]');
@@ -10,7 +11,6 @@ const metres = (a, b) => {
     return Math.sqrt(x * x + y * y) * 6371000;
 };
 const distance = (m) => (m < 1000 ? text('metres', { n: Math.max(10, Math.round(m / 10) * 10) }) : text('km', { n: (m / 1000).toFixed(1) }));
-const el = (tag, className, content = '') => Object.assign(document.createElement(tag), { className, textContent: content });
 
 /** Leaflet lets people tab to a marker, but Enter only opens popups. */
 const pressable = (marker, action) => marker.on('click', action).on('keydown', ({ originalEvent }) => {
@@ -18,13 +18,6 @@ const pressable = (marker, action) => marker.on('click', action).on('keydown', (
     originalEvent.preventDefault(); // or the same key press closes what it opened
     action();
 });
-
-async function leaflet(canvas, tiles) {
-    const [{ default: L }] = await Promise.all([import('leaflet'), import('leaflet/dist/leaflet.css')]);
-    const map = L.map(canvas, { zoomControl: false, scrollWheelZoom: false });
-    L.tileLayer(tiles, { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
-    return [L, map];
-}
 
 /** D2 and D6: pins, the nearest one chosen, and his own place. Everything also works without a map or GPS. */
 if (box) {

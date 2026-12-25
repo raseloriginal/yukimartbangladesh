@@ -84,6 +84,7 @@ async function send(form, button) {
 /** The password is shown once. Closing reloads the page behind it. */
 function showLogin(login) {
     const dialog = $('#login-details');
+    const page = !(dialog instanceof HTMLDialogElement); // the admin sees it on the page itself
     for (const [name, value] of Object.entries(login)) {
         const slot = $(`[data-login="${name}"]`, dialog);
         if (slot) slot.textContent = value;
@@ -98,6 +99,13 @@ function showLogin(login) {
             note.textContent = T.copy_failed;
         }
     };
+    if (page) {
+        $('[data-before-login]').hidden = true;
+        dialog.hidden = false;
+        $('[data-areas-link]', dialog).href = login.areas_url;
+        scrollTo(0, 0);
+        return;
+    }
     dialog.addEventListener('close', () => location.reload(), { once: true });
     dialog.showModal();
 }

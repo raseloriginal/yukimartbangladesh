@@ -61,6 +61,14 @@ function phone_label(string $phone): string
     return substr($phone, 0, 5).'-'.substr($phone, 5);
 }
 
+/** The service worker. A new build or a new offline page gives it a new address, so phones fetch it again. */
+function worker_url(): string
+{
+    $build = public_path('build/manifest.json');
+
+    return '/sw.js?v='.substr(md5((is_file($build) ? file_get_contents($build) : '').json_encode(t('offline'))), 0, 10);
+}
+
 /** আজ বিকেল 4টা–6টা, for an order as the customer website gets it from the database. */
 function card_time(object $order): string
 {

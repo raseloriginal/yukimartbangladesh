@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminController;
+use App\Http\Controllers\AppController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\Partner\CustomerController;
 use App\Http\Controllers\Partner\MoneyController;
@@ -10,6 +12,7 @@ use App\Http\Controllers\Partner\SettingsController;
 use App\Http\Controllers\Partner\TeamController;
 use App\Http\Controllers\Partner\TripController;
 use App\Http\Controllers\ShopController;
+use App\Http\Controllers\Supplier\SupplierController;
 use App\Http\Controllers\Trip\TripController as MyTripController;
 use Illuminate\Support\Facades\Route;
 
@@ -19,6 +22,10 @@ Route::pattern('point', '[0-9]{1,18}');
 Route::pattern('product', '[0-9]{1,18}');
 
 Route::get('/', [LoginController::class, 'home']);
+Route::withoutMiddleware('web')->controller(AppController::class)->group(function () {
+    Route::get('app.webmanifest', 'manifest')->name('manifest');
+    Route::get('offline', 'offline')->name('offline');
+});
 Route::middleware('guest')->group(function () {
     Route::get('login', [LoginController::class, 'show'])->name('login');
     Route::post('login', [LoginController::class, 'login']);
@@ -117,9 +124,28 @@ Route::prefix('trip')->middleware(['auth', 'role:delivery_man'])->controller(MyT
     });
 });
 
+// Supplier: only looks at their own account.
+Route::prefix('supplier')->middleware(['auth', 'role:supplier'])->controller(SupplierController::class)->name('supplier')->group(function () {
+    Route::get('/', 'home');
+    Route::get('history', 'history')->name('.history');
+    Route::get('products', 'products')->name('.products');
+});
+
+// Super Admin: partners and areas.
+Route::prefix('admin')->middleware(['auth', 'role:admin'])->controller(AdminController::class)->name('admin.')->group(function () {
+    Route::get('partners', 'partners')->name('partners');
+    Route::get('partners/new', 'newPartner')->name('partners.new');
+    Route::post('partners', 'addPartner')->name('partners.add');
+    Route::post('partners/{id}', 'updatePartner')->name('partners.update');
+    Route::post('people/{id}/new-password', 'newPassword')->name('new-password');
+    Route::get('areas', 'areas')->name('areas');
+    Route::post('areas/{id?}', 'saveArea')->name('areas.save');
+});
+
 // The customer website. Last, because a shop's link sits at the top: /{slug}. Nobody logs in here.
 Route::prefix('{slug}')->where(['slug' => '[A-Za-z0-9][A-Za-z0-9-]{1,39}'])->middleware('shop')->controller(ShopController::class)->name('shop')->group(function () {
     Route::get('/', 'home');
+    Route::get('app.webmanifest', [AppController::class, 'shopManifest'])->name('.manifest');
     Route::get('bag', 'bag')->name('.bag');
     Route::get('checkout', 'checkout')->name('.checkout');
     Route::post('checkout', 'place');

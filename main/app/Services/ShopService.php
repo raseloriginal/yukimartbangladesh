@@ -21,6 +21,10 @@ class ShopService
     // Many phones share one mobile IP address in Bangladesh, so this is looser.
     public const LOOKUPS_PER_IP = 60;
 
+    public const ORDER_SECONDS = 3600;
+
+    public const ORDERS_PER_PHONE = 5;
+
     private Partner $shop;
 
     public function __construct(private Slots $slots, private Limit $limit)
@@ -56,6 +60,7 @@ class ShopService
                 throw new UserError(t('shop.total_changed', ['total' => taka($totals['total'])]), data: $this->current($lines, $coupon));
             }
 
+            $this->countOrder($input['phone']);
             DB::select('SELECT app.shop_place(?)', [json_encode([
                 ...collect($input)->only('name', 'phone', 'area_id', 'address', 'landmark', 'lat', 'lng'),
                 ...$slot,
@@ -70,6 +75,14 @@ class ShopService
 
             return false;
         });
+    }
+
+    /** Keeps fake orders from filling the partner's list. A retry of the same order is not counted again. */
+    private function countOrder(string $phone): void
+    {
+        if ($minutes = $this->limit->hit(["order:{$this->shop->id}:$phone" => self::ORDERS_PER_PHONE], self::ORDER_SECONDS)) {
+            throw new UserError(t('shop.too_many_orders', ['n' => self::ORDERS_PER_PHONE, 'minutes' => $minutes, 'time' => clock(now()->addMinutes($minutes)), 'phone' => phone_label($this->shop->phone)]), 'phone');
+        }
     }
 
     /** The order this phone placed with this key, with the address it typed. */

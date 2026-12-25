@@ -120,21 +120,16 @@ class MoneyController extends Controller
             ->filter(fn ($pair) => $pair[1] !== '')->map(fn ($pair) => t('payables.goods_'.$pair[0], ['goods' => $pair[1]]))->implode(', '));
     }
 
-    private static function units($row): int
-    {
-        return in_array($row->type, ['handed_back', 'correction'], true) ? -$row->quantity : $row->quantity;
-    }
-
     private static function goodsLabel(Collection $rows, bool $money = false): string
     {
-        return $rows->groupBy('product')->map(fn ($r, $name) => [$name, $r->sum(self::units(...)), abs($r->sum('amount'))])->filter(fn ($r) => $r[1] !== 0)
+        return $rows->groupBy('product')->map(fn ($r, $name) => [$name, $r->sum(LedgerService::units(...)), abs($r->sum('amount'))])->filter(fn ($r) => $r[1] !== 0)
             ->map(fn ($r) => $r[0].' '.t('count', ['n' => $r[1]]).($money ? ' '.taka($r[2]) : ''))->reverse()->implode(', ');
     }
 
     /** Newest first, one row per trip and kind. The balance is counted back from what is owed now. */
     private function supplierHistory(int $point, int $total): Collection
     {
-        $kind = fn ($r) => ['collected' => 'taken', 'handed_back' => 'taken', 'returned' => 'returned', 'correction' => 'returned', 'paid' => 'paid'][$r->type];
+        $kind = fn ($r) => LedgerService::SUPPLIER_KINDS[$r->type];
         $balance = $total;
 
         return $this->goodsRows()->where('point_id', $point)->limit(self::HISTORY)->get()

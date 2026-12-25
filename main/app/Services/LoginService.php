@@ -4,10 +4,12 @@ namespace App\Services;
 
 use App\Exceptions\UserError;
 use App\Models\CollectionPoint;
+use App\Models\Partner;
 use App\Models\User;
 use App\Support\DbUser;
 use App\Support\Limit;
 use App\Support\Once;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -66,6 +68,16 @@ class LoginService
         }));
     }
 
+    /** The admin adds a partner: the business and its login. */
+    public function addPartner(string $key, array $partner): string
+    {
+        return $this->withPassword(fn (string $password) => Once::run($key, 'partner.add', function () use ($partner, $password) {
+            $business = Partner::create($partner);
+
+            return $this->create('partner', $partner['owner_name'], $partner['phone'], $password, partner: $business->id);
+        }));
+    }
+
     public function newPassword(User $user): string
     {
         $password = $this->makePassword();
@@ -74,9 +86,9 @@ class LoginService
         return $password;
     }
 
-    private function create(string $role, string $name, string $phone, string $password, ?int $point = null): int
+    private function create(string $role, string $name, string $phone, string $password, ?int $point = null, ?int $partner = null): int
     {
-        return User::create(['role' => $role, 'name' => $name, 'phone' => $phone, 'password' => $password, 'point_id' => $point])->id;
+        return User::create([...($partner ? ['partner_id' => $partner] : []), 'role' => $role, 'name' => $name, 'phone' => $phone, 'password' => $password, 'point_id' => $point])->id;
     }
 
     /** A retry finds the person already added, but this time's password is not theirs: ask for a new one. */
@@ -85,8 +97,16 @@ class LoginService
         $password = $this->makePassword();
         try {
             $id = $add($password);
-        } catch (UniqueConstraintViolationException) {
+        } catch (UniqueConstraintViolationException $e) {
+            if (str_contains($e->getMessage(), 'partners_slug')) {
+                throw new UserError(t('errors.slug_taken'), 'slug');
+            }
             throw new UserError(t('errors.phone_taken'), 'phone');
+        } catch (QueryException $e) {
+            if (str_contains($e->getMessage(), 'slug_not_reserved')) {
+                throw new UserError(t('errors.slug_taken'), 'slug');
+            }
+            throw $e;
         }
         if (! Hash::check($password, User::findOrFail($id)->password)) {
             throw new UserError(t('errors.already_added'));
@@ -95,7 +115,7 @@ class LoginService
         return $password;
     }
 
-    private function makePassword(): string
+    public function makePassword(): string
     {
         return str_pad((string) random_int(0, 99_999_999), 8, '0', STR_PAD_LEFT);
     }

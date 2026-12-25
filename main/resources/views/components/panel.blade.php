@@ -1,19 +1,26 @@
-{{-- The partner and staff frame: sidebar on a computer, bottom menu on a phone. --}}
+{{-- The partner, staff and admin frame: sidebar on a computer, bottom menu on a phone. --}}
 @props(['title', 'section', 'page' => null, 'help' => null, 'back' => null, 'live' => false])
 @php
     $user = auth()->user();
-    $menu = $user->isPartner() ? [
+    $menu = match ($user->role) {
+        'partner' => [
         'orders' => ['list', 'orders', ['orders' => 'all_orders', 'orders.create' => 'new_order', 'customers' => 'customers']],
         'delivery' => ['truck', 'dispatch', ['dispatch' => 'dispatch', 'trips' => 'trips']],
         'products' => ['tag', 'products', ['products' => 'product', 'prices' => 'prices', 'suppliers' => 'suppliers', 'own-store' => 'own_store']],
         'money' => ['cash', 'dues', ['dues' => 'dues', 'payables' => 'payables']],
         'settings' => ['gear', 'team', ['team' => 'team', 'settings' => 'slots']],
-    ] : [
+    ],
+        'staff' => [
         'orders' => ['list', 'orders', []],
         'customers' => ['user', 'customers', []],
         'dispatch' => ['truck', 'dispatch', []],
-    ];
-    if (! $user->isPartner()) {
+    ],
+        'admin' => [
+            'partners' => ['user', 'admin.partners', []],
+            'areas' => ['arrow', 'admin.areas', []],
+        ],
+    };
+    if ($user->role === 'staff') {
         $section = ['customers' => 'customers', 'delivery' => 'dispatch'][$page ?? $section] ?? $section;
     }
     // Settlements waiting for the partner, shown beside the Trips page.
@@ -25,7 +32,7 @@
     <aside class="sticky top-0 hidden h-dvh w-[232px] flex-none flex-col overflow-y-auto border-r border-line bg-white px-3 py-5 lg:flex">
         <div class="px-3 pb-4">
             <div class="text-[28px] leading-[1.2] font-extrabold text-pond">{{ t('app') }}</div>
-            <div class="text-slate">{{ $user->partner->name }}</div>
+            <div class="text-slate">{{ $user->partner?->name ?? t('admin.role') }}</div>
         </div>
         <nav aria-label="{{ t('nav.main') }}" class="flex flex-col gap-1">
             @foreach ($menu as $key => [$icon, $route, $pages])

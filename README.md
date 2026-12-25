@@ -55,12 +55,30 @@ All use your `SEED_PASSWORD`. Numbers start with 010, which no operator uses, so
 
 | Who | Phone |
 |---|---|
+| Admin | 01000000001 |
 | Partner | 01012345678 |
 | Staff | 01022345678 |
 | Delivery man, সুমন | 01032345678 |
 | Delivery man, রফিক | 01042345678 |
+| Supplier, রহমান স্টোর | 01052345671 |
+| Supplier, মায়ের দোয়া স্টোর | 01052345672 |
 
-Supplier and admin logins exist, but their panels come in phase 4.
+## The first admin on a live server
+
+Do not load the sample data there. Make the Super Admin login on the server; the password is shown once:
+
+```
+php artisan yukimart:admin 01XXXXXXXXX "নাম"
+```
+
+The same command gives an existing admin a new password. The admin then adds partners and draws their areas.
+
+## Install on a phone
+
+The site can be put on the home screen like an app: in Chrome, menu → "Install app"; in Safari, Share → "Add to Home Screen".
+The delivery man, supplier, staff and partner install it from the login page, a customer from the shop's own page.
+Phones allow this only on an `https` address (or `localhost`). Without internet it shows a "no internet" page and
+opens again by itself; orders and amounts are never kept on the phone.
 
 ## Tests
 

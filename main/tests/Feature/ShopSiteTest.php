@@ -214,6 +214,28 @@ class ShopSiteTest extends TestCase
         $this->checkout($one, [$one->rice => 1], 11900, key: 'x')->assertUnprocessable();
     }
 
+    public function test_one_number_places_5_orders_an_hour(): void
+    {
+        [$one, $two] = [$this->shop('1'), $this->shop('2')];
+        $key = (string) Str::uuid();
+        $this->checkout($one, [$one->rice => 1], 1)->assertUnprocessable(); // an order that did not go through is not counted
+        for ($i = 0; $i < 3; $i++) {
+            $this->checkout($one, [$one->rice => 1], 9000, key: $key)->assertOk(); // nor is a retry
+        }
+        for ($i = 2; $i <= 5; $i++) {
+            $this->visitor()->checkout($one, [$one->rice => 1], 9000)->assertOk();
+        }
+        $message = t('shop.too_many_orders', ['n' => 5, 'minutes' => 60, 'time' => '10:00', 'phone' => '01000-000001']);
+        $this->checkout($one, [$one->rice => 1], 9000)->assertUnprocessable()->assertJsonPath('errors.phone.0', $message);
+        $this->assertSame(5, $this->orders());
+        $this->checkout($one, [$one->rice => 1], 9000, key: $key)->assertOk(); // its page still opens
+        $this->checkout($one, [$one->rice => 1], 9000, ['phone' => '01077777778'])->assertOk();
+        $this->checkout($two, [$two->rice => 1], 9000)->assertOk(); // another shop counts for itself
+        $this->phoneOrder($one, [$one->rice => 1], 9000, ['phone' => '01077777777'])->assertOk(); // the partner can always add one
+        $this->travel(61)->minutes();
+        $this->visitor()->checkout($one, [$one->rice => 1], 9000)->assertOk();
+    }
+
     public function test_check_order_shows_every_order_of_a_number_and_nothing_private(): void
     {
         [$one, $two] = [$this->shop('1'), $this->shop('2')];

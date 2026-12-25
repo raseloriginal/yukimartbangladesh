@@ -80,6 +80,13 @@ abstract class TestCase extends BaseTestCase
         return $s;
     }
 
+    protected function admin(): User
+    {
+        $id = $this->owner()->table('users')->insertGetId(['role' => 'admin', 'name' => 'Admin', 'phone' => '01000000009', 'password' => Hash::make(self::PASSWORD)]);
+
+        return User::on('owner')->findOrFail($id)->setConnection('pgsql');
+    }
+
     /** A website order put straight into the database. ShopSiteTest places real ones. */
     protected function webOrder(object $s, array $items, array $more = []): int
     {
