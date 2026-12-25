@@ -1,0 +1,54 @@
+<?php
+
+use Illuminate\Support\Carbon;
+
+/** Interface text. Every word shown to a user is in lang/bn/ui.php. */
+function t(string $key, array $replace = []): string|array
+{
+    return __('ui.'.$key, $replace);
+}
+
+/** 172000 paisa -> ৳1,720. Grouped the Bangladeshi way: ৳1,25,000. */
+function taka(int $paisa): string
+{
+    $whole = (string) intdiv(abs($paisa), 100);
+    $rest = abs($paisa) % 100;
+    $last = substr($whole, -3);
+    $first = substr($whole, 0, -3);
+    if ($first !== '') {
+        $first = preg_replace('/\B(?=(\d{2})+$)/', ',', $first).',';
+    }
+
+    return ($paisa < 0 ? '−' : '').'৳'.$first.$last.($rest ? sprintf('.%02d', $rest) : '');
+}
+
+/** আজ, কাল, গতকাল, or 18 ডিসেম্বর. */
+function day_label(DateTimeInterface|string $date, bool $relative = true): string
+{
+    $date = Carbon::parse($date)->startOfDay();
+    $diff = (int) now()->startOfDay()->diffInDays($date, false);
+    if ($relative && abs($diff) <= 1) {
+        return t(['days.yesterday', 'days.today', 'days.tomorrow'][$diff + 1]);
+    }
+
+    return $date->day.' '.t('months.'.$date->month).($date->year === now()->year ? '' : ' '.$date->year);
+}
+
+/** 16:00 -> 4:00, 16:30 -> 4:30 */
+function clock(DateTimeInterface|string $time): string
+{
+    return Carbon::parse($time)->format('g:i');
+}
+
+/** বিকেল 4টা–6টা */
+function slot_label(string $name, string $start, string $end): string
+{
+    $hour = fn (string $at) => str_replace(':00', '', clock($at)).t('oclock');
+
+    return $name.' '.$hour($start).'–'.$hour($end);
+}
+
+function phone_label(string $phone): string
+{
+    return substr($phone, 0, 5).'-'.substr($phone, 5);
+}

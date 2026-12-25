@@ -1,0 +1,107 @@
+<?php
+
+namespace App\Services;
+
+use App\Exceptions\UserError;
+use App\Models\CollectionPoint;
+use App\Models\User;
+use App\Support\DbUser;
+use App\Support\Once;
+use Illuminate\Cache\RateLimiter;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+
+class LoginService
+{
+    public const WINDOW_SECONDS = 15 * 60;
+
+    public const PER_PHONE = 5;
+
+    // Many phones share one mobile IP address in Bangladesh, so this is looser.
+    public const PER_IP = 30;
+
+    public function __construct(private RateLimiter $limiter) {}
+
+    public function attempt(string $phone, string $password, string $ip): void
+    {
+        $byPhone = 'login:phone:'.$phone;
+        $byIp = 'login:ip:'.$ip;
+
+        // Count first and undo on success, so parallel guesses cannot slip past the limit.
+        $this->limiter->hit($byPhone, self::WINDOW_SECONDS);
+        $this->limiter->hit($byIp, self::WINDOW_SECONDS);
+        foreach ([$byPhone => self::PER_PHONE, $byIp => self::PER_IP] as $key => $max) {
+            if ($this->limiter->attempts($key) > $max) {
+                $minutes = max(1, (int) ceil($this->limiter->availableIn($key) / 60));
+                throw new UserError(t('login.too_many', ['minutes' => $minutes, 'time' => clock(now()->addMinutes($minutes))]));
+            }
+        }
+
+        $provider = Auth::getProvider();
+        $user = $provider->retrieveByCredentials(['phone' => $phone]);
+        // An unknown number takes as long to check as a known one.
+        $right = Hash::check($password, $user?->password ?? '$2y$12$eyDKoCXRdTLcToic5/IV7e7iIWKj1d6flhmBEyWUHb8xKDLFKGdme');
+        if (! $user || ! $right) {
+            DbUser::set(null);
+            throw new UserError(t('login.wrong'));
+        }
+        if (! $user->canUseApp()) {
+            DbUser::set(null);
+            throw new UserError(t('login.switched_off'));
+        }
+
+        $this->limiter->clear($byPhone);
+        $this->limiter->decrement($byIp, self::WINDOW_SECONDS);
+        Auth::login($user);
+    }
+
+    /** Adds staff or a delivery man. Returns the password, which is never stored or shown again. */
+    public function addPerson(string $key, string $role, string $name, string $phone): string
+    {
+        return $this->withPassword(fn (string $password) => Once::run($key, 'person.add', fn () => $this->create($role, $name, $phone, $password)));
+    }
+
+    public function addSupplier(string $key, array $point): string
+    {
+        return $this->withPassword(fn (string $password) => Once::run($key, 'supplier.add', function () use ($point, $password) {
+            $supplier = CollectionPoint::create(['kind' => 'supplier', ...$point]);
+
+            return $this->create('supplier', $point['name'], $point['phone'], $password, $supplier->id);
+        }));
+    }
+
+    public function newPassword(User $user): string
+    {
+        $password = $this->makePassword();
+        $user->update(['password' => $password]);
+
+        return $password;
+    }
+
+    private function create(string $role, string $name, string $phone, string $password, ?int $point = null): int
+    {
+        return User::create(['role' => $role, 'name' => $name, 'phone' => $phone, 'password' => $password, 'point_id' => $point])->id;
+    }
+
+    /** A retry finds the person already added, but this time's password is not theirs: ask for a new one. */
+    private function withPassword(callable $add): string
+    {
+        $password = $this->makePassword();
+        try {
+            $id = $add($password);
+        } catch (UniqueConstraintViolationException) {
+            throw new UserError(t('errors.phone_taken'), 'phone');
+        }
+        if (! Hash::check($password, User::findOrFail($id)->password)) {
+            throw new UserError(t('errors.already_added'));
+        }
+
+        return $password;
+    }
+
+    private function makePassword(): string
+    {
+        return str_pad((string) random_int(0, 99_999_999), 8, '0', STR_PAD_LEFT);
+    }
+}

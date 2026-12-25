@@ -1,0 +1,94 @@
+@import 'tailwindcss';
+@import '@fontsource/anek-bangla/400.css';
+@import '@fontsource/anek-bangla/500.css';
+@import '@fontsource/anek-bangla/600.css';
+@import '@fontsource/anek-bangla/700.css';
+@import '@fontsource/anek-bangla/800.css';
+@import '@fontsource/noto-sans-bengali/400.css';
+@import '@fontsource/noto-sans-bengali/700.css';
+
+@source '../views';
+
+@theme {
+    --color-*: initial;
+    --color-white: #ffffff;
+    --color-pond: #0f4c5c;
+    --color-pond-light: #dce9ec;
+    --color-marigold: #f2a900;
+    --color-marigold-light: #fdf0cc;
+    --color-ink: #14232a;
+    --color-slate: #4c5f67;
+    --color-mist: #f3f7f7;
+    --color-line: #cfd9db;
+    --color-pale: #e7edee;
+    --color-green: #166b3f;
+    --color-green-light: #dff0e6;
+    --color-red: #b92d1b;
+    --color-red-light: #fae6e2;
+    --color-blue: #1f5fbf;
+    --font-sans: 'Anek Bangla', 'Noto Sans Bengali', sans-serif;
+    --radius-box: 10px;
+    --breakpoint-*: initial;
+    --breakpoint-lg: 1024px;
+}
+
+@layer base {
+    html { color-scheme: light; }
+    body { @apply bg-mist font-sans text-[16px] leading-normal text-ink tabular-nums; }
+    h1 { @apply text-[24px] leading-normal font-bold lg:text-[26px]; }
+    h2 { @apply text-[18px] font-bold; }
+    button, summary, select, label:has(input[type='checkbox']), label:has(input[type='radio']) { cursor: pointer; }
+    button:disabled { cursor: default; }
+    ::placeholder { color: var(--color-slate); opacity: 1; }
+    :focus-visible { outline: 3px solid var(--color-marigold); outline-offset: 2px; }
+    [hidden] { display: none !important; }
+}
+
+@layer components {
+    .btn { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-box bg-pond px-5 text-[16px] font-bold whitespace-nowrap text-white; }
+    .btn:disabled { @apply border border-line bg-pale text-slate; }
+    .btn-2 { @apply border-2 border-pond bg-white text-pond; }
+    .btn-danger { @apply border-2 border-red bg-white text-red; }
+    .btn-small { @apply min-h-10 px-3 text-[15px]; }
+    .btn-icon { @apply w-12 flex-none px-0; }
+
+    .input { @apply h-12 w-full rounded-box border border-slate bg-white px-3.5 text-[16px]; }
+    select.input { @apply px-3; }
+    .input[aria-invalid='true'] { @apply border-2 border-red; }
+    .input-money { @apply text-right text-[17px] font-bold; }
+    .label { @apply text-[14px] font-semibold; }
+
+    .card { @apply overflow-hidden rounded-box border border-line bg-white; }
+    .rows > * + * { @apply border-t border-line; }
+
+    .table { @apply w-full border-collapse text-left; }
+    .table th { @apply h-[42px] px-3 text-[14px] font-semibold whitespace-nowrap text-slate; }
+    .table td { @apply border-t border-line px-3 py-1; }
+    .table td, .table th { @apply first:pl-3; }
+    .num { @apply text-right whitespace-nowrap; }
+
+    /* On a phone every table row becomes a small block; each cell shows its column name. */
+    @media (width < 1024px) {
+        .stack, .stack tbody, .stack tfoot, .stack tr, .stack td { display: block; }
+        .stack thead { display: none; }
+        .stack tr { @apply border-t border-line px-4 py-2.5; }
+        .stack tbody:first-of-type tr:first-child { @apply border-t-0; }
+        .stack td { @apply flex min-h-8 items-center justify-between gap-3 border-0 p-0 text-right whitespace-normal; }
+        .stack td:first-child { @apply justify-start pl-0 text-left; }
+        .stack td[data-label]::before { content: attr(data-label); @apply text-left text-slate; }
+        .stack td:empty { display: none; }
+    }
+
+    .dialog { @apply m-auto max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-[560px] overflow-y-auto rounded-[14px] bg-white p-4 text-ink lg:p-6; }
+    .dialog::backdrop { background: rgba(20, 35, 42, 0.6); }
+
+    .noscroll { scrollbar-width: none; }
+    .noscroll::-webkit-scrollbar { display: none; }
+
+    .leaflet-container { font: inherit !important; }
+}
+
+@keyframes toast {
+    0%, 85% { opacity: 1; }
+    100% { opacity: 0; visibility: hidden; }
+}

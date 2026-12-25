@@ -1,0 +1,1 @@
+<footer {{ $attributes->class('sticky bottom-16 lg:mt-auto z-10 flex flex-wrap items-center justify-end gap-3 border-t border-line bg-white px-4 py-2.5 lg:bottom-0 lg:px-8 lg:py-3.5') }}>{{ $slot }}</footer>
