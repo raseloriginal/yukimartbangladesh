@@ -2,14 +2,20 @@
 
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\Partner\CustomerController;
+use App\Http\Controllers\Partner\MoneyController;
 use App\Http\Controllers\Partner\OrderController;
 use App\Http\Controllers\Partner\PointController;
 use App\Http\Controllers\Partner\ProductController;
 use App\Http\Controllers\Partner\SettingsController;
 use App\Http\Controllers\Partner\TeamController;
+use App\Http\Controllers\Partner\TripController;
+use App\Http\Controllers\Trip\TripController as MyTripController;
 use Illuminate\Support\Facades\Route;
 
 Route::pattern('id', '[0-9]{1,18}');
+Route::pattern('order', '[0-9]{1,18}');
+Route::pattern('point', '[0-9]{1,18}');
+Route::pattern('product', '[0-9]{1,18}');
 
 Route::get('/', [LoginController::class, 'home']);
 Route::middleware('guest')->group(function () {
@@ -35,7 +41,8 @@ Route::prefix('partner')->middleware(['auth', 'role:partner,staff'])->group(func
     Route::post('customers/{id}', [CustomerController::class, 'update'])->name('customers.update');
     Route::post('customers/{id}/verify', [CustomerController::class, 'verify'])->name('customers.verify');
 
-    Route::view('delivery', 'later', ['section' => 'delivery'])->name('delivery');
+    Route::get('dispatch', [TripController::class, 'dispatchForm'])->name('dispatch');
+    Route::post('dispatch', [TripController::class, 'dispatch']);
 });
 
 // Partner only: cost prices, stock, people, money and settings.
@@ -65,5 +72,45 @@ Route::prefix('partner')->middleware(['auth', 'role:partner'])->group(function (
     Route::post('settings/slots/{id?}', [SettingsController::class, 'saveSlot'])->name('settings.slot');
     Route::post('settings/coupons/{id?}', [SettingsController::class, 'saveCoupon'])->name('settings.coupon');
 
-    Route::view('money', 'later', ['section' => 'money'])->name('money');
+    Route::get('trips', [TripController::class, 'index'])->name('trips');
+    Route::get('trips/{id}', [TripController::class, 'show'])->name('trips.show');
+    Route::post('trips/{id}/cash', [TripController::class, 'addCash'])->name('trips.cash');
+    Route::post('trips/{id}/confirm', [TripController::class, 'confirm'])->name('trips.confirm');
+    Route::post('trips/{id}/decline', [TripController::class, 'decline'])->name('trips.decline');
+    Route::post('trips/{id}/extra', [TripController::class, 'correctExtra'])->name('trips.extra');
+    Route::post('team/{id}/received', [TeamController::class, 'received'])->name('team.received');
+
+    Route::get('dues', [MoneyController::class, 'dues'])->name('dues');
+    Route::get('dues/{id}', [MoneyController::class, 'dues'])->name('dues.show');
+    Route::post('dues/{id}', [MoneyController::class, 'receive'])->name('dues.receive');
+    Route::get('payables', [MoneyController::class, 'payables'])->name('payables');
+    Route::get('payables/{id}', [MoneyController::class, 'payables'])->name('payables.show');
+    Route::post('payables/{id}', [MoneyController::class, 'pay'])->name('payables.pay');
+});
+
+// Delivery man: his own trips.
+Route::prefix('trip')->middleware(['auth', 'role:delivery_man'])->controller(MyTripController::class)->group(function () {
+    Route::get('/', 'mine')->name('trips.mine');
+    Route::prefix('{id}')->name('trip.')->group(function () {
+        Route::get('collect', 'collect')->name('collect');
+        Route::post('collect/{point}', 'saveCollected')->name('collect.save');
+        Route::get('outside', 'outside')->name('outside');
+        Route::post('outside', 'saveOutside');
+        Route::post('outside/{product}', 'correctOutside')->name('outside.correct');
+        Route::get('collected', 'collected')->name('collected');
+        Route::post('collected', 'complete');
+        Route::get('deliveries', 'deliveries')->name('deliveries');
+        Route::get('orders/{order}', 'order')->name('order');
+        Route::post('orders/{order}', 'deliver');
+        Route::get('orders/{order}/less', 'less')->name('less');
+        Route::get('orders/{order}/cancel', 'cancelPage')->name('cancel');
+        Route::post('orders/{order}/cancel', 'cancel');
+        Route::post('orders/{order}/payment', 'correctPayment')->name('payment');
+        Route::post('orders/{order}/location', 'saveLocation')->name('location');
+        Route::get('returns', 'returns')->name('returns');
+        Route::post('returns', 'saveReturns');
+        Route::get('settlement', 'settlement')->name('settlement');
+        Route::post('settlement', 'submit');
+        Route::post('settlement/withdraw', 'withdraw')->name('withdraw');
+    });
 });

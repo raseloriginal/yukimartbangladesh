@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Partner;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\LedgerService;
 use App\Services\LoginService;
 use App\Support\Input;
 use Illuminate\Http\JsonResponse;
@@ -50,6 +51,15 @@ class TeamController extends Controller
             ->update(['name' => $request->name, 'active' => $request->boolean('active')]);
 
         return $this->done(t('team.saved'), route('team'));
+    }
+
+    /** টাকা পেয়েছি */
+    public function received(Request $request, int $id, LedgerService $ledger)
+    {
+        $this->check($request, ['amount' => ['required', $this->takaRule()]]);
+        $ledger->receiveFromMan($id, (string) $request->input('_key'), Input::taka($request->amount));
+
+        return $this->done(t('team.received'), route('team'));
     }
 
     /** For staff, delivery men and suppliers. Row Level Security limits it to this partner's people. */

@@ -6,8 +6,8 @@ Home-delivery platform for local partners in Bangladesh. Interface in Bangla, di
 
 | Folder | What | State |
 |---|---|---|
-| `main/` | PHP 8.3 (Laravel, MVC), Tailwind, PostgreSQL 16. Owns every order, stock and money action. | Phase 1 done |
-| `realtime/` | Node.js. Will only tell screens that something changed. Never touches money. | Starts in phase 2 |
+| `main/` | PHP 8.3 (Laravel, MVC), Tailwind, PostgreSQL 16. Owns every order, stock and money action. | Phases 1 and 2 done |
+| `realtime/` | Node.js, no packages. Tells open screens that something changed (server-sent events). No database, no names, no amounts. | Done |
 | `automation/` | Python, for later automation. | Not started |
 
 PostgreSQL, not MySQL: partners are kept apart by Row Level Security, which MySQL does not have.
@@ -24,6 +24,8 @@ php artisan test                                       # uses the separate datab
 vendor/bin/pint                                        # format PHP
 ```
 
+Realtime: `cd realtime && npm start`, `npm test`. The website works without it (pages check once a minute).
+
 First-time setup is in `README.md`.
 
 ## Folder structure (`main/`)
@@ -32,8 +34,11 @@ First-time setup is in `README.md`.
 - `app/Services` business actions (orders, prices, lots, logins, slots). Controllers only check input and call these.
 - `app/Services/OrderTotals.php` the only place that works out an order's cost.
 - `app/Support/Once.php` runs an action once per key, in one transaction. `DbUser.php` tells PostgreSQL who is asking.
+- `app/Services/TripService.php` dispatch, collection, outside purchase; `DeliveryService.php` the door, payments, returns; `SettlementService.php`; `LedgerService.php` money received and paid by the partner; `Stock.php` the only place that moves goods and supplier payables.
+- `app/Services/TripGoods.php` units per product on a trip; `TripTotals.php` the settlement numbers. Both are worked out from the rows, never stored until a settlement is submitted.
+- `app/Services/Live.php` tells `realtime/` after a commit.
 - `lang/bn/ui.php` **every** word a user reads, including errors and script messages.
-- `resources/views/components` building blocks; `resources/views/partner` pages; `resources/js` forms, order form, prices, map.
+- `resources/views/components` building blocks; `resources/views/partner` and `resources/views/trip` (delivery man) pages; `resources/js` forms, order form, prices, maps, the delivery man's pages, live reload.
 - `tests/Feature` runs against real PostgreSQL through the website's own database role.
 
 ## Rules that must hold
@@ -43,6 +48,12 @@ First-time setup is in `README.md`.
 - **Money** is integer paisa. People type whole taka. Never use floats. Quantities are whole numbers.
 - **Never trust amounts from the browser.** Forms send `seen_total`; the server recalculates and refuses if it differs.
 - Every money, stock and status action runs on the server in one transaction. Save, Deliver, Pay and Submit use `Once::run`.
+- Lock order: trip, then order, then customer. Every trip action starts with `TripService::lock($id, [stages])`.
+- A key that comes again with other input is refused, never answered with the first result.
+- Trip stages: collecting → delivering → submitted → closed. A declined or withdrawn settlement goes back to delivering.
+- A delivery man reaches only his own open trips, and cost prices only while collecting. A trigger limits which columns he may change.
+- Total payable = opening cash + collection − expenses. Ordered + lost coupon discount = delivered + returned + still out.
+- Goods handed back leave at the cost they came at, newest first. Own-store goods go back into the lots they came from.
 - **Ledgers are append-only** (database triggers). Correct with a new entry. Confirmed settlements are locked.
 - Customer ledger rows name the order they belong to, so what an order still owes is the sum of its rows.
 - Orders keep the selling price from order time; collections keep the cost from collection time. Coupon terms are copied onto the order.
@@ -58,7 +69,7 @@ First-time setup is in `README.md`.
 - Colour never carries meaning alone: add a word and an icon. Light theme only.
 - Build only what the owner's document describes. Work in phases and stop after each.
 
-## Agreed for later phases
+## Agreed while planning (phase 2 lines are built)
 
 - Phase 2: at the door, money pays the current order first; only the extra clears old dues, oldest first. Receive payment also clears oldest first.
 - Phase 2: if an order shrinks after an outside purchase, hand back supplier units first. Only leftover outside units go to the own store or "kept by partner". The expense stays as paid, and the exact total is kept in paisa.

@@ -12,10 +12,9 @@ class Order extends Model
 {
     use BelongsToPartner;
 
-    /** Until the delivery man has everything, the office may still change the order. */
     public const EDITABLE = ['new', 'confirmed'];
 
-    protected $casts = ['delivery_date' => 'date', 'lat' => 'float', 'lng' => 'float'];
+    protected $casts = ['delivery_date' => 'date', 'finished_at' => 'datetime', 'lat' => 'float', 'lng' => 'float'];
 
     public function items(): HasMany
     {
@@ -30,6 +29,11 @@ class Order extends Model
     public function area(): BelongsTo
     {
         return $this->belongsTo(Area::class);
+    }
+
+    public function trip(): BelongsTo
+    {
+        return $this->belongsTo(Trip::class);
     }
 
     public function events(): HasMany
@@ -52,7 +56,13 @@ class Order extends Model
 
     public function isEditable(): bool
     {
-        return in_array($this->status, self::EDITABLE, true);
+        return in_array($this->status, self::EDITABLE, true) || $this->isBeingCollected();
+    }
+
+    /** Dispatched, but the delivery man is still collecting. Only the partner may still change it. */
+    public function isBeingCollected(): bool
+    {
+        return $this->status === 'dispatched' && auth()->user()->isPartner() && $this->trip?->stage === 'collecting';
     }
 
     public function isDelivered(): bool

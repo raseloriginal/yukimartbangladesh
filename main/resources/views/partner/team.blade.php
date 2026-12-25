@@ -9,14 +9,14 @@
                 @else
                     <div class="card -mx-4 max-lg:rounded-none max-lg:border-x-0 lg:mx-0">
                         <table class="table stack lg:table-fixed">
-                            <thead><tr><th>{{ t('team.name') }}</th><th @class(['num' => $group === 'delivery_men'])>{{ t($group === 'staff' ? 'team.sees' : 'team.short') }}</th><th>{{ t('team.login') }}</th><th class="w-[290px]"></th></tr></thead>
+                            <thead><tr><th>{{ t('team.name') }}</th><th @class(['num' => $group === 'delivery_men'])>{{ t($group === 'staff' ? 'team.sees' : 'team.short') }}</th><th>{{ t('team.login') }}</th><th class="w-[400px]"></th></tr></thead>
                             <tbody>
                                 @foreach ($people as $person)
                                     <tr>
                                         <td class="py-2!"><div><b>{{ $person->name }}</b><div class="text-[14px] text-slate">{{ phone_label($person->phone) }}</div></div></td>
                                         @if ($group === 'staff')<td data-label="{{ t('team.sees') }}">{{ t('team.staff_sees') }}</td>@else<td class="num text-[17px] font-bold" data-label="{{ t('team.short') }}">{{ taka((int) $person->short) }}</td>@endif
                                         <td data-label="{{ t('team.login') }}"><x-active :on="$person->active" /></td>
-                                        <td class="num max-lg:pt-1.5!"><span class="inline-flex flex-wrap justify-end gap-2 max-lg:ml-auto"><x-new-password-button :user="$person" /><button type="button" data-open="edit-person" data-action="{{ route('team.update', $person->id) }}" data-fill="{{ json_encode($person->only('name', 'active')) }}" class="btn btn-2 btn-small">{{ t('change') }}</button></span></td>
+                                        <td class="num max-lg:pt-1.5!"><span class="inline-flex flex-wrap justify-end gap-2 max-lg:ml-auto">@if ($group !== 'staff' && (int) $person->short > 0)<button type="button" data-open="received-{{ $person->id }}" class="btn btn-small">{{ t('team.receive') }}</button>@endif<x-new-password-button :user="$person" /><button type="button" data-open="edit-person" data-action="{{ route('team.update', $person->id) }}" data-fill="{{ json_encode($person->only('name', 'active')) }}" class="btn btn-2 btn-small">{{ t('change') }}</button></span></td>
                                     </tr>
                                 @endforeach
                             </tbody>
@@ -37,6 +37,10 @@
             <x-field name="name" :label="t('team.name')" maxlength="100" />
             <x-switch :label="t('team.active')" />
         </x-dialog>
+        @foreach ($deliveryMen->filter(fn ($m) => (int) $m->short > 0) as $man)
+            <x-amount-dialog id="received-{{ $man->id }}" :title="t('team.receive_from', ['name' => $man->name])" :action="route('team.received', $man->id)" :max="(int) $man->short"
+                :label="t('team.short')" :over="t('errors.over_short', ['due' => taka((int) $man->short)])" :left="t('dues.left')" :save="t('dues.save')" done="received" />
+        @endforeach
         <x-login-details />
     </x-slot:dialogs>
 </x-panel>

@@ -40,6 +40,14 @@ function clock(DateTimeInterface|string $time): string
     return Carbon::parse($time)->format('g:i');
 }
 
+/** 19:10 -> সন্ধ্যা 7:10 */
+function clock_part(DateTimeInterface $time): string
+{
+    $part = collect([4 => 'dawn', 6 => 'morning', 12 => 'noon', 16 => 'afternoon', 18 => 'evening', 20 => 'night'])->last(fn ($_, $from) => $from <= $time->format('G'), 'night');
+
+    return t('day_part.'.$part).' '.clock($time);
+}
+
 /** বিকেল 4টা–6টা */
 function slot_label(string $name, string $start, string $end): string
 {

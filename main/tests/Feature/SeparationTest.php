@@ -101,7 +101,7 @@ class SeparationTest extends TestCase
     public function test_staff_cannot_reach_cost_prices_money_people_or_settings(): void
     {
         $one = $this->shop();
-        foreach (['products', 'prices', 'suppliers', 'own-store', 'team', 'settings', 'money', "products/$one->rice/history"] as $url) {
+        foreach (['products', 'prices', 'suppliers', 'own-store', 'team', 'settings', 'trips', 'trips/1', 'dues', 'payables', "products/$one->rice/history"] as $url) {
             $this->actingAs($one->staff)->get("/partner/$url")->assertForbidden();
         }
         $this->save($one->staff, '/partner/prices', ['changes' => [['product' => $one->rice, 'old' => 7000, 'new' => '1']]])->assertForbidden();
@@ -114,6 +114,7 @@ class SeparationTest extends TestCase
         }
         $this->assertRefused(fn () => DB::table('customer_ledger')->insert(['partner_id' => $one->partner, 'customer_id' => $one->customer, 'order_id' => 1, 'amount' => -100, 'type' => 'received_by_partner', 'entry_date' => now()]));
         $this->assertSame(0, DB::table('products')->update(['selling_price' => 1]));
+        $this->actingAs($one->staff)->get('/trip')->assertForbidden();
     }
 
     public function test_staff_pages_never_contain_a_cost_price(): void
@@ -121,7 +122,7 @@ class SeparationTest extends TestCase
         $one = $this->shop();
         $this->owner()->table('supplier_products')->update(['cost_price' => 4321]);
         $order = $this->webOrder($one, [$one->rice => 2]);
-        foreach (['orders', 'orders/new', "orders/$order", 'customers', "customers/$one->customer"] as $url) {
+        foreach (['orders', 'orders/new', "orders/$order", 'customers', "customers/$one->customer", 'dispatch'] as $url) {
             $this->actingAs($one->staff)->get("/partner/$url")->assertOk()->assertDontSee('4321')->assertDontSee('43.21');
         }
     }
@@ -131,7 +132,8 @@ class SeparationTest extends TestCase
         $one = $this->shop();
         foreach ([$one->man, $one->supplierUser] as $user) {
             $this->actingAs($user)->get('/partner/orders')->assertForbidden();
-            $this->actingAs($user)->get('/')->assertOk()->assertSee(t('later.panel'));
+            $home = $this->actingAs($user)->get('/');
+            $user === $one->man ? $home->assertRedirect('/trip') : $home->assertOk()->assertSee(t('later.panel'));
             $this->asDb($user);
             $this->assertSame(0, DB::table('customers')->count());
             $this->assertSame(0, DB::table('supplier_products')->count());

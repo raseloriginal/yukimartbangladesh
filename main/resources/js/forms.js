@@ -32,7 +32,7 @@ async function send(form, button) {
     data.set('_key', keyFor(form));
 
     form.dataset.busy = '1';
-    const label = button?.innerHTML;
+    let label = button?.innerHTML;
     if (button) {
         button.disabled = true;
         button.textContent = T.saving;
@@ -69,6 +69,7 @@ async function send(form, button) {
         form.dispatchEvent(new CustomEvent('form:failed', { detail: json }));
     } catch {
         showError(form, T.offline);
+        if ('again' in form.dataset) label = T.again;
     } finally {
         delete form.dataset.busy;
         if (button && !leaving) {
@@ -150,6 +151,7 @@ document.addEventListener('click', (event) => {
 });
 
 document.addEventListener('change', (event) => {
+    if (event.target.matches('form[data-ajax] input[type=radio]')) clearErrors(event.target.form);
     if (event.target.matches('[data-auto-submit]')) event.target.form.requestSubmit();
 });
 

@@ -129,6 +129,13 @@ return [
     // Map tiles. The attribution is required by OpenStreetMap.
     'map_tile_url' => env('MAP_TILE_URL', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
 
+    // The Node service in realtime/. Leave the address empty to run without it.
+    'realtime' => [
+        'url' => env('REALTIME_URL'),                    // as the browser sees it
+        'internal_url' => env('REALTIME_INTERNAL_URL'),  // as this server sees it
+        'secret' => env('REALTIME_SECRET'),
+    ],
+
     // Proxies whose X-Forwarded-For header we trust, comma separated. Empty = none.
     'trusted_proxies' => env('TRUSTED_PROXIES', ''),
 

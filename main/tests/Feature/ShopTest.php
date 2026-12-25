@@ -94,7 +94,7 @@ class ShopTest extends TestCase
     {
         $one = $this->shop();
         $order = $this->webOrder($one, [$one->rice => 1]);
-        foreach (['orders', 'orders/new', "orders/$order", 'customers', "customers/$one->customer", 'products', 'prices', 'suppliers', "suppliers/$one->supplier1", 'own-store', 'team', 'settings', 'delivery', 'money'] as $url) {
+        foreach (['orders', 'orders/new', "orders/$order", 'customers', "customers/$one->customer", 'products', 'prices', 'suppliers', "suppliers/$one->supplier1", 'own-store', 'team', 'settings', 'dispatch', 'trips', 'dues', "dues/$one->customer", 'payables', "payables/$one->supplier1"] as $url) {
             $html = $this->actingAs($one->owner)->get("/partner/$url")->assertOk()->getContent();
             $this->assertDoesNotMatchRegularExpression('/\bui\.[a-z_.]+/', $html, $url);
             $this->assertDoesNotMatchRegularExpression('/[০-৯]/u', $html, "$url shows Bangla digits");

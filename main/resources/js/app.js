@@ -2,6 +2,11 @@ import './forms';
 import './order';
 import './prices';
 import './map';
+import './steppers';
+import './trip';
+import './trip-map';
+import './amount';
+import './live';
 import { $, $$, T } from './util';
 
 // Product form: photo preview, new category, and a cost box for each supplier that carries it.

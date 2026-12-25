@@ -26,6 +26,7 @@
     --color-red: #b92d1b;
     --color-red-light: #fae6e2;
     --color-blue: #1f5fbf;
+    --color-blue-light: #e1eaf9;
     --font-sans: 'Anek Bangla', 'Noto Sans Bengali', sans-serif;
     --radius-box: 10px;
     --breakpoint-*: initial;
@@ -86,6 +87,7 @@
     .noscroll::-webkit-scrollbar { display: none; }
 
     .leaflet-container { font: inherit !important; }
+    [data-trip-map='collect'] .leaflet-bottom { bottom: 14px !important; }
 }
 
 @keyframes toast {

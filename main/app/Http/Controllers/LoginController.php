@@ -37,7 +37,8 @@ class LoginController extends Controller
         return match ($request->user()?->role) {
             null => redirect()->route('login'),
             'partner', 'staff' => redirect()->route('orders'),
-            default => view('later', ['bare' => true]),
+            'delivery_man' => redirect()->route('trips.mine'),
+            default => view('later'),
         };
     }
 }

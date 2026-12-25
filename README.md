@@ -27,6 +27,23 @@ You need PHP 8.3 (pdo_pgsql, gd, intl, mbstring), Composer, Node 22 and PostgreS
 
 4. Open http://localhost:8000
 
+5. Optional: live updates. Without this, open screens look for changes once a minute.
+   Put one long random text in `REALTIME_SECRET` in `main/.env`, copy `realtime/.env.example` to `realtime/.env`
+   and put the same text there. Then, in another terminal:
+
+   ```
+   cd realtime
+   npm start
+   ```
+
+   If you do not run it, leave `REALTIME_URL` empty in `main/.env`.
+
+After pulling a new phase: `composer install && npm install && npm run build && php artisan migrate --database=owner`.
+To start again from fresh sample data: `php artisan migrate:fresh --database=owner --seed` (deletes everything in it).
+
+Phones give their location only to `localhost` or an `https` address, so test the delivery man's maps on
+the computer, or put the site behind https.
+
 ## Sample logins
 
 All use your `SEED_PASSWORD`. Numbers start with 010, which no operator uses, so nobody real gets a call.
@@ -35,9 +52,12 @@ All use your `SEED_PASSWORD`. Numbers start with 010, which no operator uses, so
 |---|---|
 | Partner | 01012345678 |
 | Staff | 01022345678 |
+| Delivery man, সুমন | 01032345678 |
+| Delivery man, রফিক | 01042345678 |
 
-Delivery man, supplier and admin logins exist, but their panels come in phases 2 and 4.
+Supplier and admin logins exist, but their panels come in phase 4.
 
 ## Tests
 
 `cd main && php artisan test`. They use the separate database `yukimart_test`.
+`cd realtime && npm test` for the realtime service.

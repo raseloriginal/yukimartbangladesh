@@ -24,6 +24,14 @@ class Slots
         return $this->choices(fn (Carbon $start, Carbon $end) => now()->lt($end));
     }
 
+    /** The last moment a customer can still order for this slot, or null when it is closed to them. */
+    public function openForCustomersUntil(Slot $slot, string $date): ?Carbon
+    {
+        $choice = $this->forCustomers()->firstWhere('key', $date.'_'.$slot->id);
+
+        return $choice ? Carbon::parse($date)->setTimeFromTimeString($slot->starts_at)->subMinutes(self::CLOSES_BEFORE_MINUTES) : null;
+    }
+
     /** The slot fields to copy onto an order. */
     public function pick(Collection $choices, ?string $key): array
     {

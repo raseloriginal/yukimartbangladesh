@@ -60,7 +60,7 @@
                                 <td>
                                     <div class="flex flex-col items-start gap-1 py-1">
                                         <x-status :status="$order->status" /><x-payment :$order />
-                                        @if ($order->isEditable() && $order->customer_due > 0)<span class="text-[14px] font-semibold">{{ t('orders.old_due_amount', ['due' => taka((int) $order->customer_due)]) }}</span>@endif
+                                        @if (in_array($order->status, App\Models\Order::EDITABLE, true) && $order->customer_due > 0)<span class="text-[14px] font-semibold">{{ t('orders.old_due_amount', ['due' => taka((int) $order->customer_due)]) }}</span>@endif
                                     </div>
                                 </td>
                                 <td class="num text-[17px] font-bold">{{ taka($order->final_total ?? $order->total) }}</td>
@@ -77,7 +77,7 @@
                             <div class="flex justify-between gap-3"><a href="{{ route('orders.show', $order->id) }}" class="text-[17px] font-bold after:absolute after:inset-0">{{ $order->name }}</a><b class="text-[18px]">{{ taka($order->final_total ?? $order->total) }}</b></div>
                             <div class="text-[15px]">{{ $order->itemsLabel() }}</div>
                             <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><span class="text-[15px] text-slate">{{ $order->slotLabel() }}</span><span class="ml-auto flex flex-wrap justify-end gap-1"><x-status :status="$order->status" /><x-payment :$order /></span></div>
-                            @if ($order->isEditable() && $order->customer_due > 0)<div class="text-[15px] font-semibold">{{ t('orders.old_due_amount', ['due' => taka((int) $order->customer_due)]) }}</div>@endif
+                            @if (in_array($order->status, App\Models\Order::EDITABLE, true) && $order->customer_due > 0)<div class="text-[15px] font-semibold">{{ t('orders.old_due_amount', ['due' => taka((int) $order->customer_due)]) }}</div>@endif
                         </div>
                         <a href="tel:{{ $order->phone }}" aria-label="{{ t('call') }}: {{ $order->name }}" class="btn btn-2 btn-icon relative z-1"><x-icon name="phone" size="22" /></a>
                     </li>

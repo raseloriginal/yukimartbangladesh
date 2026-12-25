@@ -1,24 +1,26 @@
 {{-- The partner and staff frame: sidebar on a computer, bottom menu on a phone. --}}
-@props(['title', 'section', 'page' => null, 'help' => null, 'back' => null])
+@props(['title', 'section', 'page' => null, 'help' => null, 'back' => null, 'live' => false])
 @php
     $user = auth()->user();
     $menu = $user->isPartner() ? [
         'orders' => ['list', 'orders', ['orders' => 'all_orders', 'orders.create' => 'new_order', 'customers' => 'customers']],
-        'delivery' => ['truck', 'delivery', []],
+        'delivery' => ['truck', 'dispatch', ['dispatch' => 'dispatch', 'trips' => 'trips']],
         'products' => ['tag', 'products', ['products' => 'product', 'prices' => 'prices', 'suppliers' => 'suppliers', 'own-store' => 'own_store']],
-        'money' => ['cash', 'money', []],
+        'money' => ['cash', 'dues', ['dues' => 'dues', 'payables' => 'payables']],
         'settings' => ['gear', 'team', ['team' => 'team', 'settings' => 'slots']],
     ] : [
         'orders' => ['list', 'orders', []],
         'customers' => ['user', 'customers', []],
-        'dispatch' => ['truck', 'delivery', []],
+        'dispatch' => ['truck', 'dispatch', []],
     ];
     if (! $user->isPartner()) {
         $section = ['customers' => 'customers', 'delivery' => 'dispatch'][$page ?? $section] ?? $section;
     }
+    // Settlements waiting for the partner, shown beside the Trips page.
+    $toCheck = $user->isPartner() ? App\Models\Trip::where('stage', 'submitted')->count() : 0;
     $sub = $menu[$section][2] ?? [];
 @endphp
-<x-base :title="$title">
+<x-base :$title :$live>
 <div class="lg:flex">
     <aside class="sticky top-0 hidden h-dvh w-[232px] flex-none flex-col overflow-y-auto border-r border-line bg-white px-3 py-5 lg:flex">
         <div class="px-3 pb-4">
@@ -29,12 +31,12 @@
             @foreach ($menu as $key => [$icon, $route, $pages])
                 <a href="{{ route($route) }}" @if ($key === $section && ! $pages) aria-current="page" @endif
                    @class(['flex min-h-12 items-center gap-3 rounded-box px-3', 'bg-pond font-bold text-white' => $key === $section, 'font-medium' => $key !== $section])>
-                    <x-icon :name="$icon" size="22" />{{ t('nav.'.$key) }}
+                    <x-icon :name="$icon" size="22" />{{ t('nav.'.$key) }}@if ($key === 'delivery' && $key !== $section)<x-count :n="$toCheck" />@endif
                 </a>
                 @if ($key === $section && $pages)
                     <div class="flex flex-col pb-1 pl-[46px]">
                         @foreach ($pages as $name => $label)
-                            <a href="{{ route($name) }}" @if ($name === $page) aria-current="page" @endif @class(['flex min-h-10 items-center', 'font-bold text-pond' => $name === $page])>{{ t('nav.'.$label) }}</a>
+                            <a href="{{ route($name) }}" @if ($name === $page) aria-current="page" @endif @class(['flex min-h-10 items-center', 'font-bold text-pond' => $name === $page])>{{ t('nav.'.$label) }}@if ($name === 'trips')<x-count :n="$toCheck" />@endif</a>
                         @endforeach
                     </div>
                 @endif
@@ -64,7 +66,7 @@
             <nav aria-label="{{ t('nav.section') }}" class="noscroll flex gap-2 overflow-x-auto border-b border-line bg-white px-4 pb-2.5 lg:hidden">
                 @foreach ($sub as $name => $label)
                     <a href="{{ route($name) }}" @if ($name === $page) aria-current="page" @endif
-                       @class(['flex min-h-10 flex-none items-center rounded-box border px-3', 'border-pond bg-pond-light font-bold text-pond' => $name === $page, 'border-line' => $name !== $page])>{{ t('nav.'.$label) }}</a>
+                       @class(['flex min-h-10 flex-none items-center rounded-box border px-3', 'border-pond bg-pond-light font-bold text-pond' => $name === $page, 'border-line' => $name !== $page])>{{ t('nav.'.$label) }}@if ($name === 'trips')<x-count :n="$toCheck" />@endif</a>
                 @endforeach
             </nav>
         @endif
@@ -81,15 +83,12 @@
 </div>
 <nav aria-label="{{ t('nav.main') }}" class="fixed inset-x-0 bottom-0 z-[1000] flex h-16 border-t border-line bg-white lg:hidden">
     @foreach ($menu as $key => [$icon, $route])
-        <a href="{{ route($route) }}" @class(['flex flex-1 flex-col items-center justify-center border-t-4 text-[13px] leading-snug', 'border-pond font-bold text-pond' => $key === $section, 'border-transparent text-slate' => $key !== $section])>
+        <a href="{{ route($route) }}" @class(['relative flex flex-1 flex-col items-center justify-center border-t-4 text-[13px] leading-snug', 'border-pond font-bold text-pond' => $key === $section, 'border-transparent text-slate' => $key !== $section])>
             <x-icon :name="$icon" size="22" />{{ t('nav.'.$key) }}
+            @if ($key === 'delivery')<x-count :n="$toCheck" class="absolute top-0.5 left-1/2 ml-2" />@endif
         </a>
     @endforeach
 </nav>
-@if (session('ok'))
-    <div role="status" class="fixed inset-x-4 bottom-20 z-[1001] mx-auto flex max-w-md items-center gap-2 rounded-box bg-ink px-4 py-3 font-semibold text-white motion-safe:animate-[toast_5s_forwards] lg:bottom-6">
-        <x-icon name="check-circle" />{{ session('ok') }}
-    </div>
-@endif
+<x-toast />
 {{ $dialogs ?? '' }}
 </x-base>

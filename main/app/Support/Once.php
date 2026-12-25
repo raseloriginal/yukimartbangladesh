@@ -22,13 +22,19 @@ final class Once
 
         return DB::transaction(function () use ($key, $action, $work) {
             $user = auth()->id();
-            $new = DB::table('idempotency_keys')->insertOrIgnore(['user_id' => $user, 'key' => $key, 'action' => $action]);
+            // What was sent, so a changed form is never answered with "saved" for what it said before.
+            $input = md5(json_encode(request()->except('_key', '_token', ...array_keys(request()->allFiles()))));
+            $new = DB::table('idempotency_keys')->insertOrIgnore(['user_id' => $user, 'key' => $key, 'action' => $action, 'input' => $input]);
             $row = DB::table('idempotency_keys')->where(['user_id' => $user, 'key' => $key]);
 
             if (! $new) {
                 $done = $row->first();
                 if ($done->action !== $action) {
                     throw new UserError(t('errors.reload'));
+                }
+
+                if ($done->input !== $input) {
+                    throw new UserError(t('errors.already_saved'));
                 }
 
                 return json_decode($done->result, true);

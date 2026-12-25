@@ -139,11 +139,12 @@ class DatabaseSeeder extends Seeder
             unset($more['due']);
             $totals = OrderTotals::of($lines, 20 * $tk, 1000 * $tk, $coupon);
             $done = $status === 'delivered';
+            $finished = in_array($status, ['delivered', 'cancelled'], true) ? now()->addDays($day)->setTimeFromTimeString($slot['to']) : null;
             $id = $add('orders', $more + $customers[$who] + $totals + [
                 'partner_id' => $p, 'number' => ++$number, 'status' => $status, 'source' => $source,
                 'delivery_date' => now()->addDays($day)->toDateString(), 'slot_id' => $slot['id'], 'slot_name' => $slot['name'],
                 'slot_starts_at' => $slot['from'], 'slot_ends_at' => $slot['to'], 'area_cost' => 20 * $tk,
-                'final_total' => $done ? $totals['total'] : null, 'created_by' => $source === 'phone' ? $staff : null,
+                'finished_at' => $finished, 'final_total' => $done ? $totals['total'] : null, 'created_by' => $source === 'phone' ? $staff : null,
                 'created_at' => now()->addDays(min($day, 0))->setTime(8, 0)->addMinutes($number % 60),
             ]);
             foreach ($lines as $line) {
@@ -154,7 +155,7 @@ class DatabaseSeeder extends Seeder
             }
             if ($due) {
                 $add('customer_ledger', ['partner_id' => $p, 'customer_id' => $customers[$who]['customer_id'], 'order_id' => $id, 'amount' => $due * $tk,
-                    'type' => 'order_due', 'entry_date' => now()->addDays($day)->toDateString()]);
+                    'type' => 'order_due', 'entry_date' => now()->addDays($day)->toDateString(), 'created_at' => $finished]);
             }
         };
 
@@ -167,6 +168,7 @@ class DatabaseSeeder extends Seeder
         // Waiting for the partner.
         $order(1, 0, 1, 'confirmed', 'phone', ['সয়াবিন তেল' => 5]);
         $order(0, 0, 1, 'confirmed', 'phone', ['চাল' => 10]);
+        $order(4, 0, 1, 'confirmed', 'phone', ['চাল' => 4], ['address' => 'বাসা 7, রোড 5', 'landmark' => 'স্কুলের পেছনে, টিনের গেট', 'lat' => null, 'lng' => null]);
         $order(4, 1, 0, 'confirmed', 'web', ['আটা' => 2, 'চিনি' => 1, 'চা পাতা' => 1]);
         // From the website: a different address for this order, and one with a coupon.
         $order(1, 1, 0, 'new', 'web', ['চাল' => 5, 'মসুর ডাল' => 2, 'ডিম' => 1], ['address' => 'বাসা 18, রোড 4', 'landmark' => 'ঈদগাহের পাশে', 'lat' => null, 'lng' => null]);

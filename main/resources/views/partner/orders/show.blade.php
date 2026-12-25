@@ -70,7 +70,7 @@
                 <h2>{{ t('orders.customer') }}</h2>
                 <dl class="card rows">
                     <div class="flex items-center gap-4 px-4 py-2"><dt class="w-[100px] flex-none text-slate">{{ t('orders.time') }}</dt><dd class="flex-1 font-semibold">{{ $order->slotLabel() }}</dd>
-                        @if ($editable && $slots->isNotEmpty())<button type="button" data-open="slot" data-fill="{{ json_encode(['slot' => $slots->firstWhere('key', $current)['key'] ?? $slots->first()['key']]) }}" class="btn btn-2 btn-small">{{ t('change') }}</button>@endif</div>
+                        @if ($editable && ! $order->trip_id && $slots->isNotEmpty())<button type="button" data-open="slot" data-fill="{{ json_encode(['slot' => $slots->firstWhere('key', $current)['key'] ?? $slots->first()['key']]) }}" class="btn btn-2 btn-small">{{ t('change') }}</button>@endif</div>
                     @foreach ($rows as $label => $value)
                         <div class="flex gap-4 px-4 py-2.5"><dt class="w-[100px] flex-none text-slate">{{ $label }}</dt><dd class="flex-1 font-semibold">{{ $value }}</dd></div>
                     @endforeach
@@ -91,7 +91,7 @@
         <x-slot:footer>
             <x-footer>
                 <button type="button" data-open="cancel" class="btn btn-danger mr-auto"><x-icon name="close" />{{ t('orders.cancel') }}</button>
-                <span class="hidden lg:block">{{ t($order->status === 'new' ? 'orders.confirm_help' : 'orders.edit_help') }}</span>
+                <span class="hidden lg:block">{{ t($order->status === 'new' ? 'orders.confirm_help' : ($order->trip_id ? 'orders.collecting_help' : 'orders.edit_help')) }}</span>
                 @if ($order->status === 'new')
                     <button form="order" name="confirm" value="1" class="btn">{{ t('orders.confirm') }}</button>
                 @else

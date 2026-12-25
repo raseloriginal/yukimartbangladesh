@@ -7,6 +7,7 @@ use App\Models\Area;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Trip;
 use App\Support\Once;
 use Illuminate\Support\Facades\DB;
 
@@ -69,6 +70,7 @@ class OrderService
                 $this->saveLines($order, $lines);
                 $order->update($totals);
                 $this->log($order, 'edited');
+                $order->trip && Live::changed($order->trip);
             }
             if ($confirm && $order->status === 'new') {
                 $order->update(['status' => 'confirmed']);
@@ -81,8 +83,11 @@ class OrderService
     {
         Once::run($key, "order.cancel.$id", function () use ($id) {
             $order = $this->lockEditable($id);
-            $order->update(['status' => 'cancelled']);
+            $trip = $order->trip;
+            // It leaves the trip and its totals. The delivery man hands back what he already took for it.
+            $order->update(['status' => 'cancelled', 'trip_id' => null, 'finished_at' => now()]);
             $this->log($order, 'cancelled');
+            $trip && Live::changed($trip);
         });
     }
 
@@ -90,6 +95,9 @@ class OrderService
     {
         Once::run($key, "order.slot.$id", function () use ($id, $slot) {
             $order = $this->lockEditable($id);
+            if ($order->trip_id) {
+                throw new UserError(t('errors.order_locked', ['status' => t('status.'.$order->status)]));
+            }
             $order->update($this->slots->pick($this->slots->forOffice(), $slot));
             $this->log($order, 'slot_changed', $order->slotLabel());
         });
@@ -170,6 +178,10 @@ class OrderService
 
     private function lockEditable(int $id): Order
     {
+        // A trip is always locked before its orders, so the office and the delivery man take turns.
+        if (auth()->user()->isPartner() && $trip = Order::findOrFail($id)->trip_id) {
+            Trip::lockForUpdate()->find($trip);
+        }
         $order = Order::with('items')->lockForUpdate()->findOrFail($id);
         if (! $order->isEditable()) {
             throw new UserError(t('errors.order_locked', ['status' => t('status.'.$order->status)]));
