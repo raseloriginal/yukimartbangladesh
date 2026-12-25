@@ -7,7 +7,7 @@ Home-delivery platform for local partners in Bangladesh. Interface in Bangla, di
 | Folder | What | State |
 |---|---|---|
 | `main/` | PHP 8.3 (Laravel, MVC), Tailwind, PostgreSQL 16. Owns every order, stock and money action. | Phase 1 done |
-| `realtime/` | Node.js. Will only tell screens that something changed. Never touches money. | Phase 2 |
+| `realtime/` | Node.js. Will only tell screens that something changed. Never touches money. | Starts in phase 2 |
 | `automation/` | Python, for later automation. | Not started |
 
 PostgreSQL, not MySQL: partners are kept apart by Row Level Security, which MySQL does not have.
@@ -57,3 +57,15 @@ First-time setup is in `README.md`.
 - Time zone Asia/Dhaka. Amounts grouped as ৳1,25,000.
 - Colour never carries meaning alone: add a word and an icon. Light theme only.
 - Build only what the owner's document describes. Work in phases and stop after each.
+
+## Agreed for later phases
+
+- Phase 2: at the door, money pays the current order first; only the extra clears old dues, oldest first. Receive payment also clears oldest first.
+- Phase 2: if an order shrinks after an outside purchase, hand back supplier units first. Only leftover outside units go to the own store or "kept by partner". The expense stays as paid, and the exact total is kept in paisa.
+- Phase 2: record who entered the opening cash (partner or staff) and show it on the settlement review. Only the partner adds cash later.
+- Phase 2: a lost coupon is its own settlement line, "কুপনের ছাড় বাদ". A delivery man may have two open trips, settled separately. He can correct payments, returns, expenses and cash until the settlement is confirmed.
+- Phase 3: C6 shows the status steps without times or the delivery man's name.
+- Phase 3: the check order limit counts new lookups only (about 10 an hour per phone, 60 per IP), not a refresh of the same number on the same device.
+- Phase 3: a phone number typed at checkout never reveals a saved name, address or due.
+- Phase 4: the admin creates partners and draws areas. The supplier panel is read-only.
+- Every phase ends with the tests, a list of the undrawn screens built, and their screenshots at phone and desktop width. Undrawn screens use only the fields the document names.
