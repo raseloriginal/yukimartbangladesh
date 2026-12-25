@@ -10,15 +10,15 @@ class LoginTest extends TestCase
 {
     private function attempt(string $phone, string $password, string $ip = '10.0.0.1')
     {
-        return $this->withServerVariables(['REMOTE_ADDR' => $ip])->from('/login')->post('/login', ['phone' => $phone, 'password' => $password]);
+        return $this->withServerVariables(['REMOTE_ADDR' => $ip])->from('/partner/login')->post('/partner/login', ['phone' => $phone, 'password' => $password]);
     }
 
     public function test_login_takes_bangla_digits_and_the_grouped_password(): void
     {
         $this->shop();
-        $this->attempt('+৮৮০ ১০১০-০০০০০১', '৪৮২৬-১৫৯৩')->assertRedirect('/');
+        $this->attempt('+৮৮০ ১০১০-০০০০০১', '৪৮২৬-১৫৯৩')->assertRedirect('/partner/orders');
         $this->assertAuthenticated();
-        $this->get('/')->assertRedirect('/partner/orders');
+        $this->get('/partner')->assertRedirect('/partner/orders');
         $this->get('/partner/orders')->assertOk();
     }
 
@@ -40,7 +40,7 @@ class LoginTest extends TestCase
         $this->attempt('01010000001', self::PASSWORD, '10.0.1.1')->assertSessionHas('error', t('login.too_many', ['minutes' => 15, 'time' => '9:15']));
         $this->assertGuest();
         $this->travel(16)->minutes();
-        $this->attempt('01010000001', self::PASSWORD)->assertRedirect('/');
+        $this->attempt('01010000001', self::PASSWORD)->assertRedirect('/partner/orders');
         $this->assertAuthenticated();
     }
 
@@ -52,7 +52,7 @@ class LoginTest extends TestCase
         }
         $this->attempt('01010000001', self::PASSWORD)->assertSessionHas('error');
         $this->assertGuest();
-        $this->attempt('01010000001', self::PASSWORD, '10.0.0.2')->assertRedirect('/');
+        $this->attempt('01010000001', self::PASSWORD, '10.0.0.2')->assertRedirect('/partner/orders');
     }
 
     public function test_a_switched_off_person_or_partner_is_locked_out_at_once(): void
@@ -60,7 +60,7 @@ class LoginTest extends TestCase
         $one = $this->shop();
         $this->actingAs($one->staff)->get('/partner/orders')->assertOk();
         $this->owner()->table('users')->where('id', $one->staff->id)->update(['active' => false]);
-        $this->get('/partner/orders')->assertRedirect('/login');
+        $this->get('/partner/orders')->assertRedirect('/partner/login');
 
         $this->owner()->table('partners')->update(['active' => false]);
         $this->attempt('01010000001', self::PASSWORD)->assertSessionHas('error', t('login.switched_off'));
@@ -70,7 +70,7 @@ class LoginTest extends TestCase
     {
         $one = $this->shop();
         $key = (string) Str::uuid();
-        $new = ['role' => 'staff', 'name' => 'রিনা', 'phone' => '০১০৫৫৫৫৫৫৫৫'];
+        $new = ['name' => 'রিনা', 'phone' => '০১০৫৫৫৫৫৫৫৫'];
         $reply = $this->save($one->owner, '/partner/team', $new, $key)->assertOk();
         $password = $reply->json('login.password');
         $this->assertMatchesRegularExpression('/^\d{4}-\d{4}$/', $password);
@@ -82,7 +82,7 @@ class LoginTest extends TestCase
         $this->save($one->owner, '/partner/team', $new)->assertJsonValidationErrorFor('phone');
 
         $this->post('/logout');
-        $this->attempt('01055555555', $password)->assertRedirect('/');
+        $this->attempt('01055555555', $password)->assertRedirect('/trip');
         $this->assertAuthenticated();
     }
 
@@ -92,7 +92,7 @@ class LoginTest extends TestCase
         $password = $this->save($one->owner, "/partner/people/{$one->man->id}/new-password")->assertOk()->json('login.password');
         $this->post('/logout');
         $this->attempt('01012000001', self::PASSWORD)->assertSessionHas('error', t('login.wrong'));
-        $this->attempt('01012000001', $password)->assertRedirect('/');
+        $this->attempt('01012000001', $password)->assertRedirect('/trip');
     }
 
     /** The live server keeps the routes in a cache, which needs a different name for each. */

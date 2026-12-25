@@ -66,4 +66,4 @@ jobs:
           ssh -i ~/.ssh/live -p "$port" -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o ConnectTimeout=20 yukimart@"$host" < "$RUNNER_TEMP/version.tar.gz"
 
       - name: Check that it answers
-        run: curl -fsS --retry 5 --retry-all-errors --retry-delay 5 -o /dev/null https://yukimart.normaldesk.site/login
+        run: curl -fsS --retry 5 --retry-all-errors --retry-delay 5 -o /dev/null https://yukimart.normaldesk.site/partner/login

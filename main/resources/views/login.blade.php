@@ -1,9 +1,9 @@
-<x-base :title="t('login.title')">
+<x-base :title="t('login.panels.'.$panel)">
 <main class="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col gap-12 px-5 pt-[72px] pb-6 lg:justify-center lg:pt-6">
     <x-logo class="h-13 self-start" />
-    <form method="post" action="{{ route('login') }}" class="flex flex-col gap-5">
+    <form method="post" action="{{ route('login.check', $panel) }}" class="flex flex-col gap-5">
         @csrf
-        <h1 class="text-[26px]">{{ t('login.title') }}</h1>
+        <div><h1 class="text-[26px]">{{ t('login.panels.'.$panel) }}</h1><p>{{ t('login.title') }}</p></div>
         @php($problem = session('error') ?? $errors->first())
         @if ($problem)<div role="alert" class="flex gap-2 font-semibold text-red"><x-icon name="alert" class="mt-0.5" /><span>{{ $problem }}</span></div>@endif
         <label class="flex flex-col gap-1.5">

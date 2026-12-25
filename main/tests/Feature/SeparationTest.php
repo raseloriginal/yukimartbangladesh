@@ -5,11 +5,15 @@ namespace Tests\Feature;
 use App\Support\DbUser;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class SeparationTest extends TestCase
 {
     private const OPEN = ['migrations', 'sessions', 'cache', 'cache_locks'];
+
+    /** The admin's product list, the same for everyone. Only the admin writes in it. */
+    private const LIST = ['categories', 'catalogue'];
 
     public function test_every_business_table_has_row_level_security_and_the_website_role_cannot_escape_it(): void
     {
@@ -27,28 +31,38 @@ class SeparationTest extends TestCase
         $this->shop();
         $this->asDb(null);
         foreach ($this->tables() as $table) {
-            $this->assertSame(0, DB::table($table)->count(), $table);
+            $this->assertSame(['categories' => 1, 'catalogue' => 2][$table] ?? 0, DB::table($table)->count(), $table);
+        }
+        foreach (['shop_areas', 'shop_prices', 'shop_slots', 'assigned'] as $door) {
+            $this->assertSame([], DB::select("SELECT * FROM app.$door()"));
         }
     }
 
-    public function test_a_visitor_reads_only_one_shops_catalogue_and_writes_nothing(): void
+    public function test_a_visitor_reads_only_the_product_list_and_open_shops_and_writes_nothing(): void
     {
         [$one, $two] = [$this->shop('1'), $this->shop('2')];
         $this->phoneOrder($one, [$one->rice => 1], 9000)->assertOk();
         $this->fillEmptyTables($one);
-        $this->owner()->table('products')->where('id', $one->oil)->update(['active' => false]);
+        $this->owner()->table('products')->where('id', $one->oil)->update(['assigned' => false]);
+        $this->owner()->table('catalogue')->insert(['category_id' => $one->category, 'name' => 'বন্ধ', 'unit' => 'x', 'active' => false]);
+        $this->owner()->table('partners')->where('id', $two->partner)->update(['active' => false]);
 
-        DbUser::visitor('partner-1');
-        $open = ['partners' => 1, 'areas' => 1, 'slots' => 2, 'categories' => 1, 'products' => 1]; // not the area without a cost, not the hidden product
+        DbUser::visitor();
+        $open = ['categories' => 1, 'catalogue' => 2]; // not the product that is switched off
         foreach ($this->tables() as $table) {
-            $this->assertSame($open[$table] ?? 0, DB::table($table)->where($table === 'partners' ? 'id' : ($table === 'idempotency_keys' ? 'user_id' : 'partner_id'), '<>', 0)->count(), $table);
+            $this->assertSame($open[$table] ?? 0, DB::table($table)->count(), $table);
         }
-        $this->assertSame([$one->partner], DB::table('products')->pluck('partner_id')->all());
+        $this->assertSame([$one->area], array_column(DB::select('SELECT * FROM app.shop_areas()'), 'id')); // not the one without a cost, not a closed partner's
+        $this->assertSame([[$one->partner, $one->riceItem, $one->rice, 7000]], array_map(fn ($r) => array_values((array) $r), DB::select('SELECT * FROM app.shop_prices()')));
+        $this->assertCount(2, DB::select('SELECT * FROM app.shop_slots()'));
+        foreach (['categories' => ['name' => 'x'], 'catalogue' => ['name' => 'x', 'unit' => 'x', 'category_id' => $one->category]] as $table => $row) {
+            $this->assertRefused(fn () => DB::table($table)->insert($row));
+        }
+        $this->assertRefused(fn () => DB::select("SELECT app.assign_products(?, '{}')", [$one->partner]));
         $this->assertSame(0, DB::table('products')->update(['selling_price' => 1]));
         $this->assertRefused(fn () => DB::table('customers')->insert(['partner_id' => $one->partner, 'name' => 'x', 'phone' => '01099999999', 'area_id' => $one->area, 'address' => 'x', 'landmark' => 'x']));
-        $this->assertSame([], DB::select('SELECT app.shop_orders(?)', [$two->customerPhone]));
 
-        // Without a shop, or logged in, the visitor's doors stay shut.
+        // Outside the website, or logged in, the visitor's doors stay shut.
         DbUser::set($one->staff->id);
         $this->assertSame([], DB::select('SELECT app.shop_orders(?)', [$one->customerPhone]));
         $this->asDb(null);
@@ -64,7 +78,12 @@ class SeparationTest extends TestCase
         $this->fillEmptyTables($two);
 
         $this->asDb($one->owner);
-        foreach ($this->tables() as $table) {
+        foreach (array_diff($this->tables(), self::LIST) as $table) {
+            if ($table === 'requests') {
+                $this->assertSame([0, 1], [DB::table($table)->count(), $this->owner()->table($table)->count()]);
+
+                continue;
+            }
             if ($table === 'idempotency_keys') {
                 $this->assertSame([$one->owner->id], DB::table($table)->distinct()->pluck('user_id')->all());
 
@@ -88,7 +107,7 @@ class SeparationTest extends TestCase
 
         $this->save($one->owner, "/partner/orders/$order/cancel")->assertNotFound();
         $this->save($one->owner, "/partner/people/{$two->staff->id}/new-password")->assertNotFound();
-        $this->save($one->owner, "/partner/products/$two->rice", ['name' => 'x', 'unit' => 'x', 'category_id' => $one->category, 'selling_price' => 5])->assertNotFound();
+        $this->save($one->owner, "/partner/products/$two->rice", ['selling_price' => 5])->assertNotFound();
         $this->save($one->owner, '/partner/prices', ['changes' => [['product' => $two->rice, 'old' => 7000, 'new' => '1']]])->assertNotFound();
         // Another partner's area, product and slot inside my own order
         $this->phoneOrder($one, [$two->rice => 1], 9000)->assertUnprocessable();
@@ -105,7 +124,7 @@ class SeparationTest extends TestCase
         [$one, $two] = [$this->shop('1'), $this->shop('2')];
         $this->asDb($one->owner);
         $this->assertSame(0, DB::table('products')->where('id', $two->rice)->update(['selling_price' => 1]));
-        $this->assertRefused(fn () => DB::table('categories')->insert(['partner_id' => $two->partner, 'name' => 'x']));
+        $this->assertRefused(fn () => DB::table('products')->insert(['partner_id' => $one->partner, 'catalogue_id' => $two->riceItem]));
         // Linking my row to their record is stopped even for the table owner.
         $this->assertRefused(fn () => $this->owner()->table('supplier_products')->insert(['partner_id' => $one->partner, 'product_id' => $two->rice, 'point_id' => $one->supplier1, 'cost_price' => 1]));
     }
@@ -118,7 +137,12 @@ class SeparationTest extends TestCase
             $this->assertRefused(fn () => DB::table('users')->insert(['partner_id' => $role === 'admin' ? null : $one->partner, 'role' => $role, 'name' => 'x', 'phone' => '01088888888', 'password' => 'x']));
         }
         $this->assertRefused(fn () => DB::table('users')->where('id', $one->staff->id)->update(['role' => 'partner']));
-        $this->assertRefused(fn () => DB::table('partners')->update(['slug' => 'new-slug']));
+        $this->assertRefused(fn () => DB::table('partners')->update(['name' => 'x']));
+        $this->assertRefused(fn () => DB::table('products')->update(['assigned' => true]));
+        $this->assertRefused(fn () => DB::table('products')->update(['name' => 'x']));
+        $this->assertRefused(fn () => DB::table('catalogue')->insert(['category_id' => $one->category, 'name' => 'x', 'unit' => 'x']));
+        $this->assertSame(0, DB::table('catalogue')->update(['name' => 'x']));
+        $this->assertRefused(fn () => DB::select('SELECT app.assign_products(?, ?)', [$one->partner, '{}']));
         $this->assertRefused(fn () => DB::table('areas')->update(['name' => 'x']));
         $this->assertRefused(fn () => DB::table('areas')->update(['boundary' => '[]']));
         $this->assertSame(1, DB::table('areas')->where('id', $one->area)->update(['delivery_cost' => 0]));
@@ -158,8 +182,7 @@ class SeparationTest extends TestCase
         $one = $this->shop();
         foreach ([$one->man, $one->supplierUser] as $user) {
             $this->actingAs($user)->get('/partner/orders')->assertForbidden();
-            $home = $this->actingAs($user)->get('/');
-            $home->assertRedirect($user === $one->man ? '/trip' : '/supplier');
+            $this->actingAs($user)->get($user === $one->man ? '/trip' : '/supplier')->assertOk();
             $this->asDb($user);
             $this->assertSame(0, DB::table('customers')->count());
         }
@@ -174,7 +197,7 @@ class SeparationTest extends TestCase
         $this->owner()->table('supplier_ledger')->insert(['partner_id' => $one->partner, 'point_id' => $one->supplier2, 'amount' => 5, 'type' => 'collected', 'entry_date' => now()]);
 
         $this->asDb($one->supplierUser);
-        $open = ['partners' => 1, 'users' => 1, 'supplier_ledger' => 1, 'supplier_products' => 2];
+        $open = ['categories' => 1, 'catalogue' => 2, 'partners' => 1, 'users' => 1, 'supplier_ledger' => 1, 'supplier_products' => 2];
         foreach ($this->tables() as $table) {
             $this->assertSame($open[$table] ?? 0, DB::table($table)->count(), $table);
         }
@@ -190,7 +213,7 @@ class SeparationTest extends TestCase
         }
     }
 
-    public function test_the_admin_reaches_only_partners_their_logins_and_areas(): void
+    public function test_the_admin_reaches_only_partners_their_logins_areas_products_and_requests(): void
     {
         $one = $this->shop();
         $admin = $this->admin();
@@ -198,19 +221,19 @@ class SeparationTest extends TestCase
         $this->fillEmptyTables($one);
 
         $this->asDb($admin);
-        $open = ['partners' => 1, 'users' => 2, 'areas' => 2]; // the admin and the partner, not the partner's people
+        $open = ['partners' => 1, 'users' => 2, 'areas' => 2, 'categories' => 1, 'catalogue' => 2, 'requests' => 1]; // the admin and the partner, not the partner's people
         foreach ($this->tables() as $table) {
             $this->assertSame($open[$table] ?? 0, DB::table($table)->count(), $table);
         }
         foreach (['staff', 'admin'] as $role) {
             $this->assertRefused(fn () => DB::table('users')->insert(['partner_id' => $role === 'admin' ? null : $one->partner, 'role' => $role, 'name' => 'x', 'phone' => '01088888888', 'password' => 'x']));
         }
-        $this->assertRefused(fn () => DB::table('partners')->update(['slug' => 'new-slug'])); // printed QR codes keep working
+        $this->assertSame(['partner_id', 'catalogue_id', 'priced'], array_keys((array) DB::select('SELECT * FROM app.assigned()')[0])); // no amounts
         $this->actingAs($admin)->get('/partner/orders')->assertForbidden();
-        $this->actingAs($admin)->get('/')->assertRedirect('/admin/partners');
+        $this->actingAs($admin)->get('/admin')->assertRedirect('/admin/partners');
 
         foreach ([$one->owner, $one->staff, $one->man, $one->supplierUser] as $user) {
-            foreach (['partners', 'partners/new', 'areas'] as $page) {
+            foreach (['partners', 'partners/new', 'areas', 'products', 'assign', "assign/$one->partner", 'requests'] as $page) {
                 $this->actingAs($user)->get("/admin/$page")->assertForbidden();
             }
             $this->save($user, '/admin/partners', ['name' => 'x'])->assertForbidden();
@@ -219,7 +242,7 @@ class SeparationTest extends TestCase
         }
         $this->asDb($one->owner);
         $this->assertRefused(fn () => DB::table('areas')->insert(['partner_id' => $one->partner, 'name' => 'x', 'boundary' => '[]']));
-        $this->assertRefused(fn () => DB::table('partners')->insert(['name' => 'x', 'owner_name' => 'x', 'phone' => '01088888888', 'slug' => 'xxx']));
+        $this->assertRefused(fn () => DB::table('partners')->insert(['name' => 'x', 'owner_name' => 'x', 'phone' => '01088888888']));
     }
 
     public function test_ledgers_and_confirmed_settlements_cannot_be_rewritten(): void
@@ -263,6 +286,7 @@ class SeparationTest extends TestCase
         $t = $p + ['trip_id' => $trip];
         $u = $t + ['user_id' => $user];
         foreach ([
+            'requests' => ['number' => random_int(1, 900000), 'name' => 'x', 'phone' => '01066666666', 'area_name' => 'x', 'address' => 'x', 'landmark' => 'x', 'items' => '[]', 'total' => 1, 'web_key' => (string) Str::uuid(), 'web_input' => 'x'],
             'coupons' => $p + ['code' => 'x', 'type' => 'fixed', 'value' => 1, 'expires_on' => now()],
             'order_events' => $p + ['order_id' => $order, 'event' => 'new'],
             'lot_movements' => $p + ['lot_id' => $lot, 'quantity' => 1, 'cost' => 1, 'reason' => 'bought'],

@@ -41,10 +41,7 @@ You need PHP 8.3 (pdo_pgsql, gd, intl, mbstring), Composer, Node 22 and PostgreS
 After pulling a new phase: `composer install && npm install && npm run build && php artisan migrate --database=owner`.
 To start again from fresh sample data: `php artisan migrate:fresh --database=owner --seed` (deletes everything in it).
 
-The customer website is at `/{link}`: http://localhost:8000/upashahar for the sample shop. No login.
-
-The QR code (partner panel, সেটিংস → সময়, খরচ ও কুপন) contains `APP_URL`. **Set `APP_URL` to your real `https` address
-before you print any QR code.**
+The customer website is the main address: http://localhost:8000. It shows every product; no login. The panels are at `/admin`, `/partner`, `/delivery` and `/supplier`.
 
 Phones give their location only to `localhost` or an `https` address, so test the maps and the "use my location" button on
 the computer, or put the site behind https.
@@ -56,7 +53,8 @@ All use your `SEED_PASSWORD`. Numbers start with 010, which no operator uses, so
 | Who | Phone |
 |---|---|
 | Admin | 01000000001 |
-| Partner | 01012345678 |
+| Partner, sells everything | 01012345678 |
+| Partner, packed goods only | 01012345679 |
 | Staff | 01022345678 |
 | Delivery man, সুমন | 01032345678 |
 | Delivery man, রফিক | 01042345678 |
@@ -102,12 +100,12 @@ Do not load the sample data there. Make the Super Admin login on the server; the
 php artisan yukimart:admin 01XXXXXXXXX "নাম"
 ```
 
-The same command gives an existing admin a new password. The admin then adds partners and draws their areas.
+The same command gives an existing admin a new password. The admin then adds products, partners and areas, and assigns products to each partner. The partner logs in at `/partner` and sets prices.
 
 ## Install on a phone
 
 The site can be put on the home screen like an app: in Chrome, menu → "Install app"; in Safari, Share → "Add to Home Screen".
-The delivery man, supplier, staff and partner install it from the login page, a customer from the shop's own page.
+The delivery man, supplier, staff and partner install it from their own login page, a customer from the main page.
 Phones allow this only on an `https` address (or `localhost`). Without internet it shows a "no internet" page and
 opens again by itself; orders and amounts are never kept on the phone.
 

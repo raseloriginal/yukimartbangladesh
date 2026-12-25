@@ -18,7 +18,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // A new password logs out that person's other phones.
         $middleware->web(append: [AuthenticateSession::class]);
         $middleware->alias(['role' => Role::class, 'shop' => Shop::class]);
-        $middleware->redirectUsersTo('/');
+        // A page of a panel, opened without a login, asks for the login of that panel.
+        $middleware->redirectGuestsTo(fn () => route('login', panel() ?? 'partner'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->expectsJson());

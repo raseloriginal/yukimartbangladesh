@@ -9,7 +9,8 @@ if (form) {
     const search = $('[data-search]', form);
     const supplier = $('[data-supplier]', form);
 
-    const changed = (input) => toPaisa(input.value) !== Number(input.dataset.old);
+    // An empty box is a price that was never set.
+    const changed = (input) => toPaisa(input.value) !== (input.dataset.old === '' ? null : Number(input.dataset.old));
 
     function mark() {
         let count = 0;

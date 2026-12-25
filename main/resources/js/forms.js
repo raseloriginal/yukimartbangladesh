@@ -103,6 +103,7 @@ function showLogin(login) {
         $('[data-before-login]').hidden = true;
         dialog.hidden = false;
         $('[data-areas-link]', dialog).href = login.areas_url;
+        $('[data-assign-link]', dialog).href = login.assign_url;
         scrollTo(0, 0);
         return;
     }

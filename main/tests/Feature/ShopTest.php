@@ -2,8 +2,6 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ShopTest extends TestCase
@@ -25,24 +23,41 @@ class ShopTest extends TestCase
         $this->assertSame(7500, $this->owner()->table('products')->where('id', $one->rice)->value('selling_price'));
     }
 
-    public function test_a_product_saves_with_photo_new_category_and_supplier_costs(): void
+    public function test_a_partner_sets_prices_and_cannot_change_the_product_itself(): void
     {
-        Storage::fake('public');
         $one = $this->shop();
-        $data = ['name' => 'মুড়ি', 'unit' => '500 গ্রাম', 'new_category' => 'নাস্তা', 'selling_price' => '৪৫', 'carries' => [$one->supplier1 => 1], 'cost' => [$one->supplier1 => '38', $one->supplier2 => '40']];
-        $this->save($one->owner, '/partner/products', ['cost' => [$one->supplier1 => '']] + $data)->assertJsonValidationErrorFor("cost.$one->supplier1");
-        $this->save($one->owner, '/partner/products', $data + ['photo' => UploadedFile::fake()->image('a.jpg', 900, 600)])->assertOk();
-        $product = $this->owner()->table('products')->orderByDesc('id')->first();
-        $this->assertSame(4500, $product->selling_price);
-        $this->assertSame([480, 480, IMAGETYPE_WEBP], array_slice(getimagesizefromstring(Storage::disk('public')->get($product->photo)), 0, 3));
-        $this->assertSame([[$one->supplier1, 3800]], $this->owner()->table('supplier_products')->where('product_id', $product->id)->get()->map(fn ($r) => [$r->point_id, $r->cost_price])->all());
-        $this->save($one->owner, '/partner/products', $data + ['photo' => UploadedFile::fake()->createWithContent('a.jpg', '<?php echo 1;')])->assertUnprocessable();
+        $url = "/partner/products/$one->rice";
+        $data = ['selling_price' => '৭৫', 'carries' => [$one->supplier1 => 1], 'cost' => [$one->supplier1 => '61', $one->supplier2 => '40']];
+        $this->save($one->owner, $url, ['cost' => [$one->supplier1 => '']] + $data)->assertJsonValidationErrorFor("cost.$one->supplier1");
+        $this->save($one->owner, $url, ['selling_price' => ''] + $data)->assertJsonValidationErrorFor('selling_price');
+        $this->save($one->owner, $url, $data + ['name' => 'আমার নাম', 'active' => 0])->assertOk();
+        $product = $this->owner()->table('products')->find($one->rice);
+        $this->assertSame(['চাল', 7500, true], [$product->name, $product->selling_price, $product->active]);
+        $costs = fn () => $this->owner()->table('supplier_products')->where('product_id', $one->rice)->get()->map(fn ($r) => [$r->point_id, $r->cost_price])->all();
+        $this->assertSame([[$one->supplier1, 6100]], $costs());
+        $this->save($one->owner, $url, ['carries' => [$one->supplier2 => 1]] + $data)->assertOk();
+        $this->assertSame([[$one->supplier2, 4000]], $costs());
 
-        // Moving to the other supplier and switching off
-        $this->save($one->owner, "/partner/products/$product->id", ['carries' => [$one->supplier2 => 1], 'category_id' => $one->category, 'new_category' => null] + $data)->assertOk();
-        $this->assertSame([$one->supplier2], $this->owner()->table('supplier_products')->where('product_id', $product->id)->pluck('point_id')->all());
-        $this->assertFalse($this->owner()->table('products')->find($product->id)->active);
-        $this->phoneOrder($one, [$product->id => 1], 6500)->assertUnprocessable();
+        $this->save($one->owner, '/partner/products', $data + ['name' => 'নতুন', 'unit' => '1টি'])->assertMethodNotAllowed(); // only the admin adds products
+        $this->actingAs($one->owner)->get('/partner/products')->assertOk()->assertDontSee(t('products.add'));
+        $this->owner()->table('products')->where('id', $one->rice)->update(['assigned' => false]);
+        $this->save($one->owner, $url, $data)->assertNotFound();
+        $this->phoneOrder($one, [$one->rice => 1], 9500)->assertUnprocessable();
+    }
+
+    public function test_a_given_product_waits_for_its_first_price(): void
+    {
+        $one = $this->shop();
+        $item = $this->owner()->table('catalogue')->insertGetId(['category_id' => $one->category, 'name' => 'নতুন পণ্য', 'unit' => '1টি']);
+        $id = $this->owner()->table('products')->insertGetId(['partner_id' => $one->partner, 'catalogue_id' => $item]);
+        $this->actingAs($one->owner)->get('/partner/products')->assertSee('নতুন পণ্য')->assertSee(t('products.missing', ['n' => 1]));
+        $this->actingAs($one->owner)->get('/partner/prices')->assertOk()->assertSee('নতুন পণ্য');
+        $this->actingAs($one->owner)->get('/partner/orders/new')->assertOk()->assertDontSee('নতুন পণ্য');
+        $this->phoneOrder($one, [$id => 1], 2000)->assertUnprocessable();
+        $this->assertSame(0, $this->owner()->table('price_history')->where('product_id', $id)->count());
+        $this->save($one->owner, '/partner/prices', ['changes' => [['product' => $id, 'point' => null, 'old' => null, 'new' => '50']]])->assertOk();
+        $this->assertSame([null, 5000], array_values((array) $this->owner()->table('price_history')->where('product_id', $id)->first(['old_price', 'new_price'])));
+        $this->phoneOrder($one, [$id => 1], 7000)->assertOk();
     }
 
     public function test_a_supplier_gets_a_login_and_can_be_switched_off(): void

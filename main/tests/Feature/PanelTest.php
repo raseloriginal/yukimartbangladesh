@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -62,7 +64,7 @@ class PanelTest extends TestCase
         $this->actingAs($one->supplierUser)->get('/supplier')->assertSee(t('supplier.advance'))->assertSee('৳60')->assertSee(t('supplier.returned_today'));
 
         // A product that is switched off is no longer bought, but its history stays.
-        $this->owner()->table('products')->where('id', $one->rice)->update(['active' => false]);
+        $this->owner()->table('products')->where('id', $one->rice)->update(['assigned' => false]);
         $this->actingAs($one->supplierUser)->get('/supplier/products')->assertDontSee('চাল')->assertSee('তেল');
         $this->actingAs($one->supplierUser)->get('/supplier/history')->assertSee('চাল 3টি');
     }
@@ -79,30 +81,95 @@ class PanelTest extends TestCase
         $this->assertStringContainsString('দিনশেষে পাওনা ৳62', $second);
     }
 
-    public function test_the_admin_adds_a_partner_who_can_log_in_and_open_a_shop(): void
+    public function test_the_admin_adds_a_partner_who_can_log_in(): void
     {
         $admin = $this->admin();
         $key = (string) Str::uuid();
-        $new = ['name' => 'সবুজ ডেলিভারি', 'owner_name' => 'মাহবুব আলম', 'slug' => ' Sobuj ', 'phone' => '০১০৮৮৮৮৮৮৮৮'];
-        $reply = $this->save($admin, '/admin/partners', $new, $key)->assertOk()->assertJsonPath('login.shop', 'http://localhost:8000/sobuj')->assertHeader('Cache-Control', 'no-store, private');
+        $new = ['name' => 'সবুজ ডেলিভারি', 'owner_name' => 'মাহবুব আলম', 'phone' => '০১০৮৮৮৮৮৮৮৮'];
+        $reply = $this->save($admin, '/admin/partners', $new, $key)->assertOk()->assertJsonPath('login.url', 'http://localhost:8000/partner/login')->assertJsonMissingPath('login.shop')->assertHeader('Cache-Control', 'no-store, private');
         $this->assertMatchesRegularExpression('/^\d{4}-\d{4}$/', $reply->json('login.password'));
         $this->save($admin, '/admin/partners', $new, $key)->assertUnprocessable(); // the same tap again adds nobody and shows no wrong password
         $this->assertSame(1, $this->owner()->table('partners')->count());
 
-        $this->actingAs($admin)->get('/admin/partners')->assertOk()->assertSee(t('admin.no_area'))->assertSee('sobuj');
-        $this->get('/sobuj')->assertOk()->assertSee('সবুজ ডেলিভারি');
-        $this->actingAs($admin)->post('/logout');
-        $this->post('/login', ['phone' => '01088888888', 'password' => $reply->json('login.password')])->assertRedirect('/');
+        $this->actingAs($admin)->get('/admin/partners')->assertOk()->assertSee(t('admin.no_area'))->assertSee(t('assign.give'));
+        $this->actingAs($admin)->post('/logout')->assertRedirect('/admin/login');
+        $this->post('/partner/login', ['phone' => '01088888888', 'password' => $reply->json('login.password')])->assertRedirect('/partner/orders');
         foreach (['orders', 'orders/new', 'customers', 'dispatch', 'trips', 'products', 'prices', 'suppliers', 'own-store', 'dues', 'payables', 'team', 'settings'] as $page) {
             $this->get("/partner/$page")->assertOk(); // every page works while the business is still empty
         }
+        $this->save($admin, '/admin/partners', ['name' => 'other'] + $new)->assertJsonPath('errors.phone.0', t('errors.phone_taken'));
+        $this->assertSame(0, $this->owner()->table('partners')->where('name', 'other')->count()); // nothing half made
+    }
 
-        foreach (['sobuj' => 'taken', 'login' => 'taken', 'offline' => 'taken', 'সবুজ' => 'regex', 'a b' => 'regex', 'ab' => 'regex', '-ab' => 'regex', "abc\n" => null] as $slug => $why) {
-            $try = $this->save($admin, '/admin/partners', ['slug' => $slug, 'phone' => '01088888889'] + $new);
-            $why ? $try->assertUnprocessable()->assertJsonPath('errors.slug.0', $why === 'taken' ? t('errors.slug_taken') : t('validation')['slug.regex']) : $try->assertOk();
+    public function test_each_panel_has_its_own_address_and_login(): void
+    {
+        $one = $this->shop();
+        $home = ['admin' => [$this->admin(), '/admin/partners'], 'partner' => [$one->owner, '/partner/orders'], 'delivery' => [$one->man, '/trip'], 'supplier' => [$one->supplierUser, '/supplier']];
+        foreach ($home as $panel => [$user, $page]) {
+            $this->startSession();
+            $this->app['session']->flush();
+            $this->get("/$panel")->assertRedirect("/$panel/login");
+            $this->get($page)->assertRedirect("/$panel/login");
+            $this->get("/$panel/login")->assertOk()->assertSee(t("login.panels.$panel"));
+            $this->post("/$panel/login", ['phone' => $user->phone, 'password' => self::PASSWORD])->assertRedirect($page);
+            $this->get("/$panel/login")->assertRedirect($page);
+            if ($panel !== 'supplier') {
+                $this->get("/$panel")->assertRedirect($page);
+            }
+            $this->get('/')->assertOk()->assertSee(t('shop.other_area')); // the main address is the shop for everyone
+            $this->post('/logout')->assertRedirect("/$panel/login");
         }
-        $this->save($admin, '/admin/partners', ['slug' => 'other'] + $new)->assertJsonPath('errors.phone.0', t('errors.phone_taken'));
-        $this->assertSame(0, $this->owner()->table('partners')->where('slug', 'other')->count()); // nothing half made
+        $this->get('/login')->assertRedirect('/partner/login'); // old bookmarks
+        $this->actingAs($one->staff)->get('/partner')->assertRedirect('/partner/orders');
+        $this->save($one->owner, '/partner/team', ['name' => 'নতুন', 'phone' => '01055555555', 'role' => 'staff'])->assertOk(); // only delivery men can be added
+        $this->assertSame('delivery_man', $this->owner()->table('users')->where('phone', '01055555555')->value('role'));
+    }
+
+    public function test_the_admin_adds_products(): void
+    {
+        Storage::fake('public');
+        [$one, $admin] = [$this->shop(), $this->admin()];
+        $data = ['name' => 'মুড়ি', 'unit' => '500 গ্রাম', 'new_category' => 'নাস্তা'];
+        $this->save($admin, '/admin/products', $data + ['photo' => UploadedFile::fake()->image('a.jpg', 900, 600)])->assertOk();
+        $item = $this->owner()->table('catalogue')->orderByDesc('id')->first();
+        $this->assertSame([480, 480, IMAGETYPE_WEBP], array_slice(getimagesizefromstring(Storage::disk('public')->get($item->photo)), 0, 3));
+        $this->save($admin, '/admin/products', ['name' => 'x'] + $data + ['photo' => UploadedFile::fake()->createWithContent('a.jpg', '<?php echo 1;')])->assertUnprocessable();
+        $this->save($admin, '/admin/products', $data)->assertJsonPath('errors.name.0', t('errors.product_exists'));
+        $this->get('/')->assertSee('মুড়ি')->assertSee('নাস্তা');
+        $this->save($one->owner, '/admin/products', ['name' => 'y'] + $data)->assertForbidden();
+
+        // A new name reaches the partners. Switched off: nobody can order it anywhere.
+        $this->save($admin, "/admin/products/$one->riceItem", ['name' => 'মিনিকেট চাল', 'unit' => '1 কেজি', 'category_id' => $one->category, 'active' => 1])->assertOk();
+        $this->assertSame(['মিনিকেট চাল', true], [$this->owner()->table('products')->find($one->rice)->name, $this->owner()->table('products')->find($one->rice)->active]);
+        $this->save($admin, "/admin/products/$one->riceItem", ['name' => 'মিনিকেট চাল', 'unit' => '1 কেজি', 'category_id' => $one->category])->assertOk();
+        $this->assertFalse($this->owner()->table('products')->find($one->rice)->active);
+        $this->get('/')->assertDontSee('মিনিকেট চাল');
+        $this->actingAs($admin)->get('/admin/products')->assertOk()->assertSee('মিনিকেট চাল')->assertSee('Partner 1')->assertDontSee('৳');
+    }
+
+    public function test_the_admin_decides_which_partner_sells_what(): void
+    {
+        [$one, $two, $admin] = [$this->shop('1'), $this->shop('2'), $this->admin()];
+        $egg = $this->owner()->table('catalogue')->insertGetId(['category_id' => $one->category, 'name' => 'ডিম', 'unit' => '12টি']);
+        $has = fn ($s) => $this->owner()->table('products')->where(['partner_id' => $s->partner, 'assigned' => true])->orderBy('catalogue_id')->pluck('catalogue_id')->all();
+        $this->actingAs($admin)->get('/admin/assign')->assertOk();
+        $page = $this->actingAs($admin)->get("/admin/assign/$one->partner")->assertOk()->getContent();
+        $this->assertSame(2, preg_match_all('/name="products\[\]"[^>]*checked/', $page));
+        $key = (string) Str::uuid();
+        $this->save($admin, "/admin/assign/$one->partner", ['products' => [$one->riceItem, $egg, 999999]], $key)->assertOk();
+        $this->save($admin, "/admin/assign/$one->partner", ['products' => [$one->riceItem, $egg, 999999]], $key)->assertOk(); // a double tap
+        $this->assertSame([[$one->riceItem, $egg], [$one->riceItem, $one->oilItem]], [$has($one), $has($two)]); // the other partner keeps theirs
+        $this->actingAs($one->owner)->get('/partner/products')->assertSee('ডিম')->assertDontSee('তেল');
+        $this->actingAs($two->owner)->get('/partner/products')->assertDontSee('ডিম')->assertSee('তেল');
+
+        // Taken away and given back: the old price and costs are still there.
+        $this->save($admin, "/admin/assign/$one->partner", ['products' => [$one->oilItem]])->assertOk();
+        $oil = $this->owner()->table('products')->find($one->oil);
+        $this->assertSame([19000, true, 1], [$oil->selling_price, $oil->active, $this->owner()->table('supplier_products')->where('product_id', $one->oil)->count()]);
+        $this->save($admin, "/admin/assign/$one->partner")->assertOk(); // none at all
+        $this->assertSame([], $has($one));
+        $this->save($one->owner, "/admin/assign/$one->partner", ['products' => [$one->oilItem]])->assertForbidden();
+        $this->save($admin, '/admin/assign/999999', ['products' => []])->assertNotFound();
     }
 
     public function test_the_admin_gives_a_new_password_and_switches_a_partner_off(): void
@@ -114,18 +181,17 @@ class PanelTest extends TestCase
         $this->save($admin, "/admin/people/{$one->staff->id}/new-password")->assertNotFound(); // that is the partner's job
         $this->save($admin, "/admin/people/$admin->id/new-password")->assertNotFound();
 
-        $this->save($admin, "/admin/partners/$one->partner", ['name' => 'নতুন নাম', 'owner_name' => 'নতুন মালিক', 'slug' => 'hacked', 'phone' => '01000000000'])->assertOk(); // not ticked: off
+        $this->save($admin, "/admin/partners/$one->partner", ['name' => 'নতুন নাম', 'owner_name' => 'নতুন মালিক', 'phone' => '01000000000'])->assertOk(); // not ticked: off
         $row = $this->owner()->table('partners')->find($one->partner);
-        $this->assertSame(['নতুন নাম', 'নতুন মালিক', false, 'partner-1', '01000000001'], [$row->name, $row->owner_name, $row->active, $row->slug, $row->phone]);
+        $this->assertSame(['নতুন নাম', 'নতুন মালিক', false, '01000000001'], [$row->name, $row->owner_name, $row->active, $row->phone]);
         $this->assertSame('নতুন মালিক', $this->owner()->table('users')->find($one->owner->id)->name);
-        $this->get('/partner-1')->assertNotFound();
+        $this->assertStringNotContainsString('value="'.$one->area.'"', $this->get('/checkout')->getContent()); // no orders for these areas
         foreach ([$one->owner, $one->staff, $one->man, $one->supplierUser] as $user) {
-            $this->actingAs($user)->get('/')->assertRedirect();
-            $this->actingAs($user)->get(['partner' => '/partner/orders', 'staff' => '/partner/orders', 'delivery_man' => '/trip', 'supplier' => '/supplier'][$user->role])->assertRedirect('/login');
+            $this->actingAs($user)->get(['partner' => '/partner/orders', 'staff' => '/partner/orders', 'delivery_man' => '/trip', 'supplier' => '/supplier'][$user->role])->assertRedirect('/'.$user->panel().'/login');
         }
         $this->actingAs($two->owner)->get('/partner/orders')->assertOk();
         $this->save($admin, "/admin/partners/$one->partner", ['name' => 'নতুন নাম', 'owner_name' => 'নতুন মালিক', 'active' => 1])->assertOk();
-        $this->get('/partner-1')->assertOk();
+        $this->assertStringContainsString('value="'.$one->area.'"', $this->get('/checkout')->getContent());
     }
 
     public function test_the_admin_draws_areas_and_gives_them_to_partners(): void
@@ -140,7 +206,7 @@ class PanelTest extends TestCase
         $area = $this->owner()->table('areas')->where('name', 'স্টেশন পাড়া')->sole();
         $this->assertSame([[24.371235, 88.59], [24.38, 88.6], [24.37, 88.61]], json_decode($area->boundary));
         $this->assertNull($area->delivery_cost); // hidden from customers until the partner sets it
-        $this->actingAs($admin)->get('/partner-1/checkout')->assertDontSee('স্টেশন পাড়া');
+        $this->actingAs($admin)->get('/checkout')->assertDontSee('স্টেশন পাড়া');
         $this->actingAs($one->owner)->get('/partner/settings')->assertSee('স্টেশন পাড়া');
         $this->actingAs($two->owner)->get('/partner/settings')->assertDontSee('স্টেশন পাড়া');
         $this->actingAs($admin)->get("/admin/areas?partner=$two->partner")->assertOk()->assertSee('স্টেশন পাড়া');
@@ -179,13 +245,13 @@ class PanelTest extends TestCase
     {
         $this->shop();
         $this->get('/app.webmanifest')->assertOk()->assertHeader('Content-Type', 'application/manifest+json')->assertJson(['start_url' => '/', 'display' => 'standalone', 'lang' => 'bn']);
-        $shop = $this->get('/partner-1/app.webmanifest')->assertOk()->assertJson(['name' => 'Partner 1', 'start_url' => '/partner-1', 'scope' => '/partner-1']);
+        $shop = $this->get('/delivery/app.webmanifest')->assertOk()->assertJson(['start_url' => '/delivery', 'id' => '/delivery']);
         foreach ($shop->json('icons') as $icon) {
             $size = getimagesize(public_path($icon['src']));
             $this->assertSame($icon['sizes'], "$size[0]x$size[1]");
         }
-        $this->get('/partner-1')->assertSee('/partner-1/app.webmanifest');
-        $this->get('/login')->assertSee('http://localhost:8000/app.webmanifest')->assertSee('/sw.js?v=');
+        $this->get('/')->assertSee('http://localhost:8000/app.webmanifest');
+        $this->get('/partner/login')->assertSee('/partner/app.webmanifest')->assertSee('/sw.js?v=');
         $this->assertSame([], $this->get('/offline')->assertOk()->assertSee(t('offline.title'))->headers->getCookies()); // kept on phones, so nothing personal
     }
 }

@@ -2,6 +2,8 @@
 
 Home-delivery platform for local partners in Bangladesh. Interface in Bangla, digits always English.
 
+One shop for everyone: the main address (`/`) is the customer website and shows **every** product. The area a customer chooses decides the partner, and so the prices, times and delivery cost. Panels: `/admin`, `/partner`, `/delivery`, `/supplier`, each with its own login page. A partner has no link of their own. **Only the admin adds products** and assigns them to partners; a partner only sets selling and cost prices.
+
 ## Services
 
 | Folder | What | State |
@@ -39,33 +41,39 @@ First-time setup is in `README.md`.
 - `app/Support/Once.php` runs an action once per key, in one transaction. `DbUser.php` tells PostgreSQL who is asking.
 - `app/Services/TripService.php` dispatch, collection, outside purchase; `DeliveryService.php` the door, payments, returns; `SettlementService.php`; `LedgerService.php` money received and paid by the partner; `Stock.php` the only place that moves goods and supplier payables.
 - `app/Services/TripGoods.php` units per product on a trip; `TripTotals.php` the settlement numbers. Both are worked out from the rows, never stored until a settlement is submitted.
-- `app/Services/ShopService.php` the customer website: coupon, placing an order, check order. `Http/Middleware/Shop.php` finds the shop from `/{slug}`.
-- `app/Services/SupplierAccount.php` what a supplier sees. `AdminService.php` partners and areas; new partner logins are in `LoginService.php`.
-- `app/Http/Controllers/AppController.php` install manifests (one for the panels, one per shop) and the offline page; `public/sw.js` the service worker.
+- `database/sql/006_one_shop.sql` the product list, assigning, requests, and every function the website reads through.
+- `app/Services/CatalogueService.php` the admin's products and who sells what. `ProductService.php` a partner's prices.
+- `app/Services/ShopService.php` the customer website: coupon, placing an order, check order. `Http/Middleware/Shop.php` makes the request a visitor.
+- `app/Services/SupplierAccount.php` what a supplier sees. `AdminService.php` partners, areas, and orders from places without a partner (`requests`); new partner logins are in `LoginService.php`.
+- `app/Http/Controllers/AppController.php` install manifests (one for the shop, one per panel) and the offline page; `public/sw.js` the service worker.
 - Brand: `components/logo.blade.php` is the only copy of the logo; icons and the link-share picture are in `public/images/app` (from the owner's logo kit), `public/favicon.ico` beside them.
 - `app/Support/Limit.php` counts tries (logins, order lookups, web orders).
 - `app/Services/Live.php` tells `realtime/` after a commit.
 - `lang/bn/ui.php` **every** word a user reads, including errors and script messages.
-- `resources/views/components` building blocks; `resources/views/partner` and `resources/views/trip` (delivery man) and `resources/views/shop` (customer), `supplier` and `admin` pages; `resources/js` forms, order form, prices, maps, the delivery man's pages, live reload. `shop.js` is the customer website's own small script; `totals.js` is the on-screen copy of `OrderTotals.php`; `areas.js` draws areas.
+- `resources/views/components` building blocks; `resources/views/partner` and `resources/views/trip` (delivery man) and `resources/views/shop` (customer), `supplier` and `admin` pages; `resources/js` forms, order form, prices, maps, the delivery man's pages, live reload. `shop.js` is the customer website's own small script; `totals.js` is the on-screen copy of `OrderTotals.php`; `areas.js` draws areas; `assign.js` ticks products.
 - `tests/Feature` runs against real PostgreSQL through the website's own database role.
 
 ## Rules that must hold
 
 - **Access:** every business table has `partner_id` and Row Level Security. The site connects as `yukimart_app`, which owns nothing. A new table needs RLS, a policy and grants; a test fails without RLS.
+- The partner panel adds only delivery men. Existing office staff logins (role `staff`) keep working.
 - **Staff** never see cost prices, profit, settlements, supplier payments or settings, and cannot receive payment. They do see a customer's due.
 - **Money** is integer paisa. People type whole taka. Never use floats. Quantities are whole numbers.
 - **Never trust amounts from the browser.** Forms send `seen_total`; the server recalculates and refuses if it differs.
 - Every money, stock and status action runs on the server in one transaction. Save, Deliver, Pay and Submit use `Once::run`.
-- **Visitors** have no login. `DbUser::visitor($slug)` lets the database show only that shop's catalogue: selling prices, open areas, slots. Customers, orders and coupons are reached only through the `app.shop_*` functions in `004_shop.sql`.
+- **Products:** `catalogue` is the admin's list (name, size, photo, category). A row in `products` is "this partner sells this": same id everywhere in orders, stock and ledgers, `assigned`, and the partner's own `selling_price` (empty = not set yet). Triggers copy name, unit and photo, and work out `active` = assigned, switched on and priced. The website may only update `selling_price` there. Taking a product away keeps its prices and history.
+- **Visitors** have no login. `DbUser::visitor()` lets the database show the product list; areas, prices, slots, customers, orders and coupons are reached only through the `app.shop_*` functions in `006_one_shop.sql`. The page never shows a partner's name or id.
+- The bag and web orders use `catalogue` ids; phone orders use `products` ids. Before an area is chosen the lowest price is shown ("৳70 থেকে"). A product the area's partner does not have cannot be ordered there.
+- "অন্য এলাকা" (area_id 0): the order goes to `requests`, seen only by the admin, who gives it to a partner. It becomes a New order at that partner's prices with the same number.
+- Order numbers are one sequence for the whole platform.
 - Check order (`app.order_card`) gives number, date, slot, items, total and status. Never add a name, address, phone, location or due to it. The placed page shows the typed address only to the browser that placed the order.
 - A web order never changes a saved customer and never reveals that the number is known. A web order without a location takes the saved pin only when the address is the same.
 - Guests have no user, so a web order keeps its key in `orders.web_key` instead of `Once`. A changed form with a used key shows the first order.
 - Check order limits: 10 new lookups an hour per phone, 60 per IP. The same number in the same browser is not counted again.
-- Web orders: 5 an hour per phone number in one shop. Retries, refused orders and phone orders are not counted.
+- Web orders: 5 an hour per phone number. Retries, refused orders and phone orders are not counted.
 - **Suppliers** only read: their own ledger rows and cost prices. Product names come from `app.supplier_goods()`, because `products` holds the selling price. They also read the note of a payment.
-- **The admin** reaches only partners, partner logins and areas, never a partner's business data. An area with customers or orders cannot move to another partner. A moved area loses its delivery cost.
+- **The admin** reaches only products, who sells what, partners, partner logins, areas and `requests`, never a partner's business data or cost prices. An area with customers or orders cannot move to another partner. A moved area loses its delivery cost.
 - The service worker keeps only scripts, fonts and pictures. Never let it keep a page: pages hold names and amounts.
-- A shop's slug never changes (a trigger stops even the admin), and new top-level routes must be added to `slug_not_reserved`.
 - Lock order: trip, then order, then customer. Every trip action starts with `TripService::lock($id, [stages])`.
 - A key that comes again with other input is refused, never answered with the first result.
 - Trip stages: collecting → delivering → submitted → closed. A declined or withdrawn settlement goes back to delivering.

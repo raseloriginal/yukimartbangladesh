@@ -21,8 +21,8 @@
         <x-totals :total="taka($order->total)">
             @foreach ($order->items as $item)<x-total-row :label="$item->name.' '.$item->unit.', '.t('count', ['n' => $item->quantity])">{{ taka($item->price * $item->quantity) }}</x-total-row>@endforeach
             @if ($order->discount)<x-total-row :label="t('shop.coupon_row')">{{ taka($order->discount) }}</x-total-row>@endif
-            <x-total-row :label="t('shop.delivery')">{{ $order->delivery_cost ? taka($order->delivery_cost) : t('orders.free') }}</x-total-row>
+            <x-total-row :label="t('shop.delivery')">{{ $order->delivery_cost === null ? t('shop.by_phone') : ($order->delivery_cost ? taka($order->delivery_cost) : t('orders.free')) }}</x-total-row>
         </x-totals>
     </section>
-    <a href="tel:{{ $shop->phone }}" class="btn btn-2"><x-icon name="phone" size="24" />{{ t('shop.call_shop') }}</a>
+    @if ($order->shop_phone)<a href="tel:{{ $order->shop_phone }}" class="btn btn-2"><x-icon name="phone" size="24" />{{ t('shop.call_shop') }}</a>@endif
 </x-trip-page>

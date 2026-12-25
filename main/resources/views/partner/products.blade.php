@@ -1,6 +1,7 @@
 <x-panel :title="t('products.title')" section="products" page="products" :help="t('products.help', ['n' => $products->count()])">
-    <x-slot:action><button type="button" data-open="product" data-action="{{ route('products.save') }}" class="btn"><x-icon name="plus" width="3" />{{ t('products.add') }}</button></x-slot:action>
-    <main class="p-4 lg:px-8 lg:py-4">
+    <main class="flex flex-col gap-4 p-4 lg:px-8 lg:py-4">
+        @php($missing = $products->whereNull('selling_price')->count())
+        @if ($missing)<x-notice :title="t('products.missing', ['n' => $missing])"><p>{{ t('products.missing_help') }}</p></x-notice>@endif
         @if ($products->isEmpty())
             <x-empty :title="t('products.empty')" :help="t('products.empty_help')" />
         @else
@@ -10,17 +11,17 @@
                     <tbody>
                         @foreach ($products as $product)
                             @php($costs = $product->costs->pluck('cost_price', 'point_id'))
-                            <tr>
+                            <tr @class(['bg-marigold-light' => $product->selling_price === null])>
                                 <td><x-product-name :name="$product->name" :unit="$product->unit" :photo="$product->photoUrl()" size="size-10" /></td>
-                                <td class="num font-bold" data-label="{{ t('products.selling') }}">{{ taka($product->selling_price) }}</td>
+                                <td class="num font-bold" data-label="{{ t('products.selling') }}">{{ $product->selling_price === null ? t('products.no_price') : taka($product->selling_price) }}</td>
                                 @foreach ($suppliers as $supplier)
                                     <td @class(['num', 'text-slate max-lg:hidden!' => ! isset($costs[$supplier->id])]) data-label="{{ $supplier->name }}">{{ isset($costs[$supplier->id]) ? taka($costs[$supplier->id]) : t('none') }}</td>
                                 @endforeach
                                 <td data-label="{{ t('products.on_site') }}"><x-active :on="$product->active" /></td>
-                                <td class="lg:w-0 max-lg:justify-end! max-lg:pt-1!"><button type="button" data-open="product" data-mode="edit" data-action="{{ route('products.save', $product->id) }}" data-fill="{{ json_encode([
-                                    'name' => $product->name, 'unit' => $product->unit, 'category_id' => $product->category_id, 'selling_price' => taka($product->selling_price), 'active' => $product->active, 'photo_url' => $product->photoUrl(),
+                                <td class="lg:w-0 max-lg:justify-end! max-lg:pt-1!"><button type="button" data-open="product" data-action="{{ route('products.save', $product->id) }}" data-fill="{{ json_encode([
+                                    'product' => $product->name.' '.$product->unit, 'selling_price' => $product->selling_price === null ? '' : taka($product->selling_price),
                                     ...$costs->mapWithKeys(fn ($cost, $id) => ["cost[$id]" => taka($cost)]), ...$costs->mapWithKeys(fn ($cost, $id) => ["carries[$id]" => true]),
-                                ]) }}" class="btn btn-2 btn-small">{{ t('change') }}</button></td>
+                                ]) }}" @class(['btn btn-small whitespace-nowrap', 'btn-2' => $product->selling_price !== null])>{{ t($product->selling_price === null ? 'products.set_price' : 'products.edit_price') }}</button></td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -29,24 +30,8 @@
         @endif
     </main>
     <x-slot:dialogs>
-        <x-dialog id="product" :title="t('products.add')" :edit="t('products.edit')" :action="route('products.save')" :save="t('products.save')">
-            <div class="grid grid-cols-[104px_minmax(0,1fr)] gap-4 lg:grid-cols-[132px_minmax(0,1fr)]">
-                <label data-preview class="flex aspect-square items-center justify-center self-start rounded-box border-2 border-dashed border-slate bg-mist bg-cover bg-center font-semibold focus-within:outline-3 focus-within:outline-marigold">
-                    <span>{{ t('products.photo') }}</span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" aria-label="{{ t('products.photo') }}" class="sr-only">
-                </label>
-                <div class="flex flex-col gap-3">
-                    <x-field name="name" :label="t('products.name')" maxlength="100" />
-                    <div class="grid gap-3 lg:grid-cols-2">
-                        <x-field name="unit" :label="t('products.unit')" maxlength="50" />
-                        <x-field name="category_id" :label="t('products.category')">
-                            @foreach ($categories as $category)<option value="{{ $category->id }}">{{ $category->name }}</option>@endforeach
-                            <option value="">+ {{ t('products.new_category') }}</option>
-                        </x-field>
-                    </div>
-                    <div data-new-category hidden><x-field name="new_category" :label="t('products.new_category_name')" maxlength="50" /></div>
-                </div>
-            </div>
-            <x-error for="photo" />
+        <x-dialog id="product" :title="t('products.edit_price')" action="/" :save="t('products.save_price')">
+            <b data-text="product" class="text-[20px]"></b>
             <label class="flex flex-col gap-1.5">
                 <span class="font-bold">{{ t('products.selling') }}</span>
                 <input name="selling_price" inputmode="numeric" autocomplete="off" placeholder="৳" class="h-15 rounded-box border-2 border-ink bg-white px-4 text-right text-[28px] font-bold aria-invalid:border-red">
@@ -65,7 +50,6 @@
                     @empty<p class="px-4 py-3">{{ t('products.no_suppliers') }}</p>@endforelse
                 </div>
             </section>
-            <div data-only="edit" hidden><x-switch :label="t('products.active')" /></div>
         </x-dialog>
     </x-slot:dialogs>
 </x-panel>

@@ -27,9 +27,9 @@ function box(store, name) {
 
 function start(config) {
     const products = new Map(config.products.map((p) => [p.id, p]));
-    const bagBox = box(() => localStorage, `bag:${config.slug}`);
-    const areaBox = box(() => localStorage, `area:${config.slug}`);
-    const draftBox = box(() => sessionStorage, `checkout:${config.slug}`); // only this tab: a phone may be shared
+    const bagBox = box(() => localStorage, 'bag');
+    const areaBox = box(() => localStorage, 'area');
+    const draftBox = box(() => sessionStorage, 'checkout'); // only this tab: a phone may be shared
 
     const saved = Object.entries(bagBox.get() ?? {}).map(([id, n]) => [Number(id), Number(n)]);
     const bag = new Map(saved.filter(([id, n]) => products.has(id) && n > 0));
@@ -44,19 +44,25 @@ function start(config) {
     }
 
     let coupon = null;
-    let area = config.areas.length === 1 ? config.areas[0].id : config.areas.find((a) => a.id === areaBox.get())?.id ?? null;
-    /** Known once an area is chosen, or when every area costs the same. */
-    const areaCost = () => {
-        if (area) return config.areas.find((a) => a.id === area).cost;
-        const costs = new Set(config.areas.map((a) => a.cost));
-        return costs.size === 1 ? [...costs][0] : null;
-    };
-    const lines = () => [...bag].map(([id, quantity]) => ({ ...products.get(id), quantity }));
-    const totals = () => orderTotals(lines(), areaCost(), config.freeMin, coupon);
-    const setArea = (id) => {
-        area = Number(id) || null;
+    /** The chosen area's id. 0: "my area is not in the list". null: not chosen yet. */
+    let area = areaBox.get() === 0 ? 0 : config.areas.find((a) => a.id === areaBox.get())?.id ?? null;
+    /** Whoever serves the chosen area: prices, times and phone. Null without one. */
+    const shop = () => (area ? config.shops[config.areas.find((a) => a.id === area).shop] : null);
+    const areaCost = () => (area ? config.areas.find((a) => a.id === area).cost : null);
+    const freeMin = () => shop()?.freeMin ?? null;
+    /** The area's own price, or the lowest one before an area is chosen. Null: cannot be ordered. */
+    const priceOf = (p) => (area ? shop().prices[p.id] ?? null : p.from);
+    const priceText = (p) => (!area && p.varies ? text('from', { price: taka(p.from) }) : taka(priceOf(p)));
+    const whyNot = () => (area ? T.not_in_area : T.not_now);
+    const everything = () => [...bag].map(([id, quantity]) => ({ ...products.get(id), quantity, price: priceOf(products.get(id)) }));
+    const lines = () => everything().filter((l) => l.price !== null);
+    const totals = () => orderTotals(lines(), areaCost(), freeMin(), coupon);
+    const setArea = (value) => {
+        const before = shop();
+        area = value === '' ? null : Number(value);
         areaBox.set(area);
         draw();
+        return shop() !== before;
     };
     const put = (id, by) => {
         const n = Math.min(9999, (bag.get(id) ?? 0) + by);
@@ -70,13 +76,17 @@ function start(config) {
     function draw() {
         const t = totals();
         const full = bag.size > 0;
-        $$('[data-filled], [data-go], [data-bar]').forEach((el) => { el.hidden = !full; });
+        const some = lines().length > 0;
+        $$('[data-go], [data-bar]').forEach((el) => { el.hidden = !some; });
+        $$('[data-filled]').forEach((el) => { el.hidden = !full; });
         $$('[data-empty]').forEach((el) => { el.hidden = full; });
         const show = { goods: taka(t.subtotal), discount: taka(t.discount), delivery: t.delivery === null ? '—' : t.delivery === 0 ? T.free : taka(t.delivery), total: taka(t.total) };
         $$('[data-total]').forEach((el) => { el.textContent = show[el.dataset.total]; });
-        $$('[data-cost-later]').forEach((el) => { el.hidden = t.delivery !== null; });
+        $$('[data-cost-later]').forEach((el) => { el.hidden = t.delivery !== null; el.textContent = area === 0 ? T.cost_by_phone : T.cost_later; });
+        $$('[data-call]').forEach((el) => { el.hidden = !shop(); el.href = `tel:${shop()?.phone ?? ''}`; });
+        $$('[data-phone]').forEach((el) => { el.textContent = shop()?.phoneLabel ?? ''; });
         // Nothing to say when delivery is never free, or costs nothing here anyway.
-        const hint = config.freeMin === null || areaCost() === 0 ? '' : t.free ? T.free_yes : text('free_more', { more: taka(config.freeMin - t.subtotal + t.discount) });
+        const hint = freeMin() === null || areaCost() === 0 ? '' : t.free ? T.free_yes : text('free_more', { more: taka(freeMin() - t.subtotal + t.discount) });
         $$('[data-hint]').forEach((el) => { el.textContent = hint; el.hidden = !hint; });
         drawers.forEach((run) => run(t, hint));
     }
@@ -89,10 +99,8 @@ function start(config) {
 
     function home() {
         const areaSelect = $('[data-area]');
-        if (areaSelect) {
-            areaSelect.value = area ?? '';
-            areaSelect.addEventListener('change', () => setArea(areaSelect.value));
-        }
+        areaSelect.value = area ?? '';
+        areaSelect.addEventListener('change', () => setArea(areaSelect.value));
 
         const cards = $$('[data-product]').map((el) => ({ el, id: Number(el.dataset.product), of: el.dataset.of, name: plain($('[data-name]', el).textContent) }));
         page.addEventListener('click', (event) => {
@@ -103,16 +111,22 @@ function start(config) {
             // The pressed button may be hidden now: keep the keyboard in the same place.
             if (!button.offsetParent) $$('[data-add]', card).find((b) => b.offsetParent)?.focus();
         });
-        drawers.push((t) => {
+        drawers.push(() => {
+            $('[data-when]').textContent = shop() ? shop().arrives ?? text('no_slots', { phone: shop().phoneLabel }) : area === 0 ? T.other_area_note : T.pick_area_note;
             cards.forEach(({ el, id }) => {
+                const p = products.get(id);
+                const can = priceOf(p) !== null;
                 const n = bag.get(id) ?? 0;
-                $('[data-add]', el).hidden = n > 0;
-                $('[data-some]', el).hidden = n === 0;
+                $('[data-price]', el).textContent = can ? priceText(p) : '';
+                $('[data-no]', el).hidden = can;
+                $('[data-no]', el).textContent = whyNot();
+                $('[data-add]', el).hidden = !can || n > 0;
+                $('[data-some]', el).hidden = !can || n === 0;
                 $('[data-quantity]', el).textContent = n;
             });
-            $('[data-bag-count]').textContent = text('bag_count', { n: [...bag.values()].reduce((a, b) => a + b, 0) });
-            $('[data-lines]').replaceChildren(...lines().map((l) => clone('aside-line', {
-                name: `${l.name} ${l.unit}`, detail: text('line', { n: l.quantity, price: taka(l.price) }), sum: taka(l.price * l.quantity),
+            $('[data-bag-count]').textContent = text('bag_count', { n: lines().reduce((sum, l) => sum + l.quantity, 0) });
+            $('[data-lines]').replaceChildren(...everything().map((l) => clone('aside-line', {
+                name: `${l.name} ${l.unit}`, detail: l.price === null ? whyNot() : text('line', { n: l.quantity, price: priceText(l) }), sum: l.price === null ? '—' : taka(l.price * l.quantity),
             })));
         });
 
@@ -179,8 +193,11 @@ function start(config) {
             $(`[data-line][data-id="${id}"] ${which}`)?.focus();
         });
         drawers.push((t, hint) => {
-            list.replaceChildren(...lines().map((l) => {
-                const row = clone('bag-line', { name: `${l.name} ${l.unit}`, each: text('each', { price: taka(l.price) }), quantity: l.quantity, sum: taka(l.price * l.quantity) });
+            list.replaceChildren(...everything().map((l) => {
+                const can = l.price !== null;
+                const row = clone('bag-line', { name: `${l.name} ${l.unit}`, each: can ? text('each', { price: priceText(l) }) : '', quantity: l.quantity, sum: can ? taka(l.price * l.quantity) : '—' });
+                $('[data-no]', row).hidden = can;
+                $('[data-no] span', row).textContent = text('left_out', { why: whyNot() });
                 row.dataset.line = '';
                 row.dataset.id = l.id;
                 if (l.photo) $('[data-photo]', row).replaceWith(Object.assign(new Image(), { src: l.photo, alt: '', className: $('[data-photo]', row).className }));
@@ -190,9 +207,9 @@ function start(config) {
             }));
             $('[data-progress]').hidden = !hint;
             if (!hint) return;
-            $('[data-progress-bar]').style.width = `${Math.min(100, (t.subtotal * 100) / config.freeMin)}%`;
+            $('[data-progress-bar]').style.width = `${Math.min(100, (t.subtotal * 100) / freeMin())}%`;
             $('[data-taken]').textContent = text('taken', { goods: taka(t.subtotal) });
-            $('[data-free-at]').textContent = text('free_at', { min: taka(config.freeMin) });
+            $('[data-free-at]').textContent = text('free_at', { min: taka(freeMin()) });
         });
     }
 
@@ -200,23 +217,40 @@ function start(config) {
         const form = page;
         const field = form.elements;
         const code = $('[data-coupon-code]');
-        if (!bag.size) return location.replace(config.bag);
+        if (!lines().length) return location.replace(config.bag);
 
         // The key is kept with what was typed: trying again after lost internet, even on a reloaded page, never orders twice.
         const draft = draftBox.get() ?? { key: uuid() };
         form.dataset.key = draft.key;
-        const typed = ['name', 'phone', 'address', 'landmark', 'lat', 'lng'];
+        const typed = ['name', 'phone', 'area_name', 'address', 'landmark', 'lat', 'lng'];
         typed.forEach((name) => { field[name].value = draft[name] ?? ''; });
         const slots = () => $$('input[name=slot]', form);
         const chosenSlot = () => slots().find((r) => r.checked);
-        (slots().find((r) => r.value === draft.slot) ?? slots()[0]).checked = true;
+        /** The times of whoever serves the area. Without one, the customer hears the time on the phone. */
+        const drawSlots = (open, wanted) => {
+            const at = Math.max(0, open.findIndex((slot) => slot.key === wanted));
+            $('[data-slots]').replaceChildren(...open.map((slot, i) => slotRow(slot, i === at, 'slot')));
+        };
+        const slotRow = (slot, checked, name) => {
+            const label = clone('slot-choice', {});
+            Object.assign($('input', label), { value: slot.key, checked, name });
+            $('span', label).textContent = slot.label;
+            return label;
+        };
+        drawSlots(shop()?.slots ?? [], draft.slot);
         const remember = () => draftBox.set({ key: draft.key, slot: chosenSlot()?.value, coupon: coupon?.code, ...Object.fromEntries(typed.map((name) => [name, field[name].value])) });
         remember();
 
         const areas = $$('input[name=area_id]', form);
-        areas.forEach((radio) => { radio.checked = Number(radio.value) === area; });
+        areas.forEach((radio) => { radio.checked = area !== null && Number(radio.value) === area; });
         form.addEventListener('change', (event) => {
-            if (event.target.name === 'area_id') setArea(event.target.value);
+            if (event.target.name === 'area_id' && setArea(event.target.value)) {
+                drawSlots(shop()?.slots ?? [], chosenSlot()?.value);
+                // A coupon belongs to one partner. Its name goes back into the box, and is checked again there.
+                const name = coupon?.code;
+                if (name) setCoupon(null);
+                if (name) code.value = name;
+            }
             remember();
         });
         form.addEventListener('input', remember);
@@ -258,7 +292,8 @@ function start(config) {
             clearErrors(form);
             const body = new FormData();
             body.set('coupon', name);
-            bag.forEach((n, id) => body.set(`items[${id}]`, n));
+            body.set('area_id', area);
+            lines().forEach((l) => body.set(`items[${l.id}]`, l.quantity));
             const button = $('[data-coupon-use]');
             button.disabled = true;
             try {
@@ -280,19 +315,21 @@ function start(config) {
         $('[data-coupon-use]').addEventListener('click', () => useCoupon(code.value));
         code.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); useCoupon(code.value); } });
         $('[data-coupon-drop]').addEventListener('click', () => { setCoupon(null); code.focus(); });
-        if (draft.coupon) useCoupon(draft.coupon);
+        if (draft.coupon && shop()) useCoupon(draft.coupon);
 
         const dropGone = (ids) => {
-            ids.forEach((id) => bag.delete(id));
-            keep();
-            if (!bag.size) location.assign(config.bag);
+            ids.forEach((id) => {
+                if (shop()) delete shop().prices[id];
+                else if (products.has(id)) products.get(id).from = null;
+            });
+            draw();
         };
 
         const note = $('[data-note]');
         form.addEventListener('form:data', (event) => {
             note.hidden = true;
             // A coupon that was typed but not used yet: show the new total before the order goes.
-            if (code.value.trim() && !coupon) {
+            if (shop() && code.value.trim() && !coupon) {
                 event.preventDefault();
                 useCoupon(code.value).then((ok) => {
                     note.hidden = !ok;
@@ -300,7 +337,7 @@ function start(config) {
                 });
                 return;
             }
-            bag.forEach((n, id) => event.detail.set(`items[${id}]`, n));
+            lines().forEach((l) => event.detail.set(`items[${l.id}]`, l.quantity));
             event.detail.set('seen_total', totals().total);
         });
 
@@ -311,9 +348,14 @@ function start(config) {
             else closed.close();
             if (news?.gone) dropGone(news.gone);
             if (news?.prices) {
-                Object.entries(news.prices).forEach(([id, price]) => { products.get(Number(id)).price = price; });
-                config.areas.forEach((a) => { a.cost = news.costs[a.id] ?? a.cost; });
-                config.freeMin = news.free_min;
+                Object.entries(news.prices).forEach(([id, price]) => {
+                    if (shop()) shop().prices[id] = price;
+                    else products.get(Number(id)).from = price;
+                });
+                if (shop()) {
+                    config.areas.find((a) => a.id === area).cost = news.cost;
+                    shop().freeMin = news.free_min;
+                }
                 if (coupon) coupon = news.coupon;
             }
             if (detail.errors?.coupon) setCoupon(null);
@@ -323,16 +365,10 @@ function start(config) {
         /** Only the time is asked again. The same choices go into the page behind it. */
         function askSlot(open) {
             const old = chosenSlot()?.closest('label').textContent.trim();
-            const row = (slot, i, name) => {
-                const label = clone('slot-choice', {});
-                const radio = $('input', label);
-                Object.assign(radio, { value: slot.key, checked: i === 0, name });
-                $('span', label).textContent = slot.label;
-                return label;
-            };
-            $('[data-slots]').replaceChildren(...open.map((slot, i) => row(slot, i, 'slot')));
+            if (shop()) shop().slots = open;
+            drawSlots(open);
             const list = $('[data-next-slots]', closed);
-            list.replaceChildren(...open.map((slot, i) => row(slot, i, 'next_slot')));
+            list.replaceChildren(...open.map((slot, i) => slotRow(slot, i === 0, 'next_slot')));
             list.onchange = (e) => {
                 slots().forEach((r) => { r.checked = r.value === e.target.value; });
                 remember();
@@ -350,6 +386,15 @@ function start(config) {
 
         drawers.push((t) => {
             $('[data-lines]').replaceChildren(...lines().map((l) => clone('total-line', { name: text('line_name', { name: `${l.name} ${l.unit}`, n: l.quantity }), sum: taka(l.price * l.quantity) })));
+            const out = everything().filter((l) => l.price === null);
+            $('[data-left-out]').hidden = !out.length;
+            $('[data-left-out] span').textContent = out.length ? text(area ? 'left_out_area' : 'left_out_now', { names: out.map((l) => l.name).join(', ') }) : '';
+            $('[data-other]').hidden = area !== 0;
+            $('[data-coupon]').hidden = !shop();
+            const note = shop() ? (shop().slots.length ? '' : text('no_slots', { phone: shop().phoneLabel })) : area === 0 ? T.time_by_phone : T.time_later;
+            $('[data-slots-note]').textContent = note;
+            $('[data-slots-note]').hidden = !note;
+            $('button[form=checkout]').disabled = !lines().length;
             $('[data-discount]').hidden = !coupon;
             $('[data-coupon-text]').textContent = coupon ? text('coupon_on', { amount: taka(t.discount) }) : '';
         });

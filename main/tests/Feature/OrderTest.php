@@ -69,7 +69,7 @@ class OrderTest extends TestCase
         $first = $this->phoneOrder($one, [$one->rice => 1], 9000, key: $key)->assertOk()->json('go');
         $this->assertSame($first, $this->phoneOrder($one, [$one->rice => 1], 9000, key: $key)->assertOk()->json('go'));
         $this->assertSame(1, $this->owner()->table('orders')->count());
-        $this->assertSame(1001, $this->owner()->table('partners')->value('last_order_number'));
+        $this->assertSame(1001, $this->owner()->selectOne('SELECT last_value FROM app.order_numbers')->last_value);
     }
 
     public function test_the_browser_cannot_set_prices_or_totals(): void

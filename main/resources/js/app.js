@@ -8,12 +8,13 @@ import './trip-map';
 import './amount';
 import './live';
 import './areas';
+import './assign';
 import './pwa';
 import { $, $$, T } from './util';
 
-// Product form: photo preview, new category, and a cost box for each supplier that carries it.
+// The admin's product form: photo preview and a new category.
 const product = $('#product form');
-if (product) {
+if (product?.elements.photo) {
     const preview = $('[data-preview]', product);
     const show = (url) => {
         preview.style.backgroundImage = url ? `url("${url}")` : '';
@@ -28,6 +29,9 @@ if (product) {
     };
     product.elements.category_id.addEventListener('change', category);
 
+    $('#product').addEventListener('dialog:filled', ({ detail }) => { show(detail.photo_url); category(); });
+} else if (product) {
+    // The partner's prices of a product: a cost box for each supplier that carries it.
     const costs = () => $$('[data-carry]', product).forEach((row) => {
         const on = $('input[type=checkbox]', row).checked;
         $('[data-cost]', row).hidden = !on;
@@ -36,7 +40,7 @@ if (product) {
     });
     product.addEventListener('change', costs);
 
-    $('#product').addEventListener('dialog:filled', ({ detail }) => { show(detail.photo_url); category(); costs(); });
+    $('#product').addEventListener('dialog:filled', costs);
 }
 
 // Coupon form: the label says taka or percent.

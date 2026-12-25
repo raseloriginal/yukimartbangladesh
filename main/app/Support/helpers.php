@@ -73,5 +73,15 @@ function worker_url(): string
 /** আজ বিকেল 4টা–6টা, for an order as the customer website gets it from the database. */
 function card_time(object $order): string
 {
+    if (! $order->date) {
+        return t('shop.by_phone'); // an order no partner has yet
+    }
+
     return day_label($order->date).' '.slot_label($order->slot_name, $order->slot_starts_at, $order->slot_ends_at);
+}
+
+/** The panel this page belongs to, or null on the customer website. */
+function panel(): ?string
+{
+    return ['admin' => 'admin', 'partner' => 'partner', 'trip' => 'delivery', 'delivery' => 'delivery', 'supplier' => 'supplier'][request()->segment(1)] ?? null;
 }

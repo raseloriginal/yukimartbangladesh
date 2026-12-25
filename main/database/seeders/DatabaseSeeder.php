@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\Hash;
 use RuntimeException;
 
 /**
- * Sample data: 1 partner, 2 areas, 4 suppliers, 20 products, 2 delivery men.
+ * Sample data: 20 products in the admin's list. The first partner sells them all, with 2 areas, 4 suppliers and
+ * 2 delivery men. A second partner sells only packed goods, at other prices, in 1 area.
  * Phone numbers start with 010, which is not given to any operator, so nobody real gets a call.
  */
 class DatabaseSeeder extends Seeder
@@ -37,7 +38,7 @@ class DatabaseSeeder extends Seeder
 
         $this->partner = $p = $add('partners', [
             'name' => 'উপশহর হোম ডেলিভারি', 'owner_name' => 'তানভীর আহমেদ', 'phone' => '01012345678',
-            'slug' => 'upashahar', 'free_delivery_min' => 1000 * $tk, 'last_order_number' => 1030,
+            'free_delivery_min' => 1000 * $tk,
         ]);
         $user = fn (string $role, string $name, string $phone, ?int $point = null) => $add('users', [
             'role' => $role, 'partner_id' => $role === 'admin' ? null : $p, 'point_id' => $point,
@@ -72,7 +73,7 @@ class DatabaseSeeder extends Seeder
 
         $cats = [];
         foreach (['চাল-ডাল', 'তেল-লবণ', 'সবজি', 'ডিম-দুধ', 'চা-চিনি', 'সাবান'] as $name) {
-            $cats[$name] = $add('categories', ['partner_id' => $p, 'name' => $name]);
+            $cats[$name] = $add('categories', ['name' => $name]);
         }
         // name, unit, category, picture, selling, cost at each of the four suppliers
         $list = [
@@ -97,10 +98,11 @@ class DatabaseSeeder extends Seeder
             ['কাপড় কাচার সাবান', '1টি', 'সাবান', null, 30, [null, null, 24, 25]],
             ['ডিটারজেন্ট', '1 কেজি', 'সাবান', null, 135, [null, null, 118, 120]],
         ];
-        $products = [];
+        $products = $catalogue = [];
         foreach ($list as [$name, $unit, $cat, $picture, $price, $costs]) {
-            $id = $add('products', ['partner_id' => $p, 'category_id' => $cats[$cat], 'name' => $name, 'unit' => $unit,
-                'photo' => $picture ? "/images/products/$picture.svg" : null, 'selling_price' => $price * $tk]);
+            $item = $add('catalogue', ['category_id' => $cats[$cat], 'name' => $name, 'unit' => $unit, 'photo' => $picture ? "/images/products/$picture.svg" : null]);
+            $id = $add('products', ['partner_id' => $p, 'catalogue_id' => $item, 'selling_price' => $price * $tk]);
+            $catalogue[$name] = $item;
             $products[$name] = ['product_id' => $id, 'name' => $name, 'unit' => $unit, 'price' => $price * $tk];
             foreach ($costs as $i => $cost) {
                 if ($cost) {
@@ -175,6 +177,14 @@ class DatabaseSeeder extends Seeder
         $order(5, 1, 1, 'new', 'web', ['পোলাওর চাল' => 3, 'সরিষার তেল' => 1, 'সাবান' => 2],
             ['coupon_code' => 'স্বাগতম', 'coupon_type' => 'fixed', 'coupon_value' => 30 * $tk, 'coupon_min' => 500 * $tk, 'coupon_id' => $this->db->table('coupons')->min('id')],
             ['type' => 'fixed', 'value' => 30 * $tk, 'min' => 500 * $tk]);
-        $this->db->table('partners')->where('id', $p)->update(['last_order_number' => $number]);
+        $this->db->statement("SELECT setval('app.order_numbers', ?)", [$number]);
+
+        $q = $add('partners', ['name' => 'পদ্মা ডেলিভারি', 'owner_name' => 'মাহবুব আলম', 'phone' => '01012345679', 'free_delivery_min' => 1500 * $tk]);
+        $add('users', ['role' => 'partner', 'partner_id' => $q, 'name' => 'মাহবুব আলম', 'phone' => '01012345679', 'password' => $hash]);
+        $add('areas', ['partner_id' => $q, 'name' => 'কাজলা', 'delivery_cost' => 30 * $tk, 'boundary' => $box(24.3640, 88.6380)]);
+        $add('slots', ['partner_id' => $q, 'name' => 'সন্ধ্যা', 'starts_at' => '18:00', 'ends_at' => '20:00', 'days' => '{0,1,2,3,4,5,6}']);
+        foreach (['চাল' => 72, 'সয়াবিন তেল' => 188, 'মসুর ডাল' => 132, 'চিনি' => 120, 'লবণ' => 42, 'সাবান' => null] as $name => $price) {
+            $add('products', ['partner_id' => $q, 'catalogue_id' => $catalogue[$name], 'selling_price' => $price ? $price * $tk : null]);
+        }
     }
 }

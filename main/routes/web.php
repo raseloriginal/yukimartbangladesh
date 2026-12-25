@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminController;
+use App\Http\Controllers\Admin\CatalogueController;
 use App\Http\Controllers\AppController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\Partner\CustomerController;
@@ -21,15 +22,35 @@ Route::pattern('order', '[0-9]{1,18}');
 Route::pattern('point', '[0-9]{1,18}');
 Route::pattern('product', '[0-9]{1,18}');
 
-Route::get('/', [LoginController::class, 'home']);
+Route::pattern('panel', 'admin|partner|delivery|supplier');
+
 Route::withoutMiddleware('web')->controller(AppController::class)->group(function () {
     Route::get('app.webmanifest', 'manifest')->name('manifest');
+    Route::get('{panel}/app.webmanifest', 'panelManifest')->name('manifest.panel');
     Route::get('offline', 'offline')->name('offline');
 });
-Route::middleware('guest')->group(function () {
-    Route::get('login', [LoginController::class, 'show'])->name('login');
-    Route::post('login', [LoginController::class, 'login']);
+
+// The customer website: one shop for everyone. Nobody logs in here.
+Route::middleware('shop')->controller(ShopController::class)->name('shop')->group(function () {
+    Route::get('/', 'home');
+    Route::get('bag', 'bag')->name('.bag');
+    Route::get('checkout', 'checkout')->name('.checkout');
+    Route::post('checkout', 'place')->name('.place');
+    Route::post('coupon', 'coupon')->name('.coupon');
+    Route::get('placed', 'placed')->name('.placed');
+    Route::get('orders', 'find')->name('.find');
+    Route::post('orders', 'look')->name('.look');
+    Route::get('orders/all', 'orders')->name('.orders');
+    Route::get('orders/{number}', 'order')->name('.order')->whereNumber('number');
 });
+
+// The panels: /admin, /partner, /delivery and /supplier, each with its own login page.
+foreach (['admin', 'partner', 'delivery'] as $panel) {
+    Route::get($panel, [LoginController::class, 'open'])->name("panel.$panel");
+}
+Route::redirect('login', '/partner/login')->name('login.old');
+Route::get('{panel}/login', [LoginController::class, 'show'])->name('login');
+Route::post('{panel}/login', [LoginController::class, 'login'])->name('login.check');
 Route::post('logout', [LoginController::class, 'logout'])->middleware('auth')->name('logout');
 
 // Partner and staff: orders and customers.
@@ -56,7 +77,7 @@ Route::prefix('partner')->middleware(['auth', 'role:partner,staff'])->group(func
 // Partner only: cost prices, stock, people, money and settings.
 Route::prefix('partner')->middleware(['auth', 'role:partner'])->group(function () {
     Route::get('products', [ProductController::class, 'index'])->name('products');
-    Route::post('products/{id?}', [ProductController::class, 'save'])->name('products.save');
+    Route::post('products/{id}', [ProductController::class, 'save'])->name('products.save');
     Route::get('prices', [ProductController::class, 'prices'])->name('prices');
     Route::get('products/{id}/history', [ProductController::class, 'history'])->name('prices.history');
     Route::post('prices', [ProductController::class, 'savePrices'])->name('prices.save');
@@ -76,7 +97,6 @@ Route::prefix('partner')->middleware(['auth', 'role:partner'])->group(function (
     Route::post('people/{id}/new-password', [TeamController::class, 'newPassword'])->name('new-password');
 
     Route::get('settings', [SettingsController::class, 'index'])->name('settings');
-    Route::get('settings/qr', [SettingsController::class, 'qr'])->name('settings.qr');
     Route::post('settings/costs', [SettingsController::class, 'saveCosts'])->name('settings.costs');
     Route::post('settings/slots/{id?}', [SettingsController::class, 'saveSlot'])->name('settings.slot');
     Route::post('settings/coupons/{id?}', [SettingsController::class, 'saveCoupon'])->name('settings.coupon');
@@ -131,7 +151,7 @@ Route::prefix('supplier')->middleware(['auth', 'role:supplier'])->controller(Sup
     Route::get('products', 'products')->name('.products');
 });
 
-// Super Admin: partners and areas.
+// Super Admin: products, who sells what, partners, areas, and orders nobody serves yet.
 Route::prefix('admin')->middleware(['auth', 'role:admin'])->controller(AdminController::class)->name('admin.')->group(function () {
     Route::get('partners', 'partners')->name('partners');
     Route::get('partners/new', 'newPartner')->name('partners.new');
@@ -140,19 +160,13 @@ Route::prefix('admin')->middleware(['auth', 'role:admin'])->controller(AdminCont
     Route::post('people/{id}/new-password', 'newPassword')->name('new-password');
     Route::get('areas', 'areas')->name('areas');
     Route::post('areas/{id?}', 'saveArea')->name('areas.save');
+    Route::get('requests', 'requests')->name('requests');
+    Route::post('requests/{id}/give', 'giveRequest')->name('requests.give');
+    Route::post('requests/{id}/cancel', 'cancelRequest')->name('requests.cancel');
 });
-
-// The customer website. Last, because a shop's link sits at the top: /{slug}. Nobody logs in here.
-Route::prefix('{slug}')->where(['slug' => '[A-Za-z0-9][A-Za-z0-9-]{1,39}'])->middleware('shop')->controller(ShopController::class)->name('shop')->group(function () {
-    Route::get('/', 'home');
-    Route::get('app.webmanifest', [AppController::class, 'shopManifest'])->name('.manifest');
-    Route::get('bag', 'bag')->name('.bag');
-    Route::get('checkout', 'checkout')->name('.checkout');
-    Route::post('checkout', 'place')->name('.place');
-    Route::post('coupon', 'coupon')->name('.coupon');
-    Route::get('placed', 'placed')->name('.placed');
-    Route::get('orders', 'find')->name('.find');
-    Route::post('orders', 'look')->name('.look');
-    Route::get('orders/all', 'orders')->name('.orders');
-    Route::get('orders/{number}', 'order')->name('.order')->whereNumber('number');
+Route::prefix('admin')->middleware(['auth', 'role:admin'])->controller(CatalogueController::class)->name('admin.')->group(function () {
+    Route::get('products', 'index')->name('products');
+    Route::post('products/{id?}', 'save')->name('products.save');
+    Route::get('assign/{id?}', 'assignForm')->name('assign');
+    Route::post('assign/{id}', 'assign')->name('assign.save');
 });

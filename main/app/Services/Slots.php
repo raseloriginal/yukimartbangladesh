@@ -12,10 +12,10 @@ class Slots
 {
     public const CLOSES_BEFORE_MINUTES = 15;
 
-    /** Customers: today's open slots and tomorrow's. */
-    public function forCustomers(): Collection
+    /** Customers: today's open slots and tomorrow's. $slots: a partner's slots, for someone who is not logged in as that partner. */
+    public function forCustomers(?Collection $slots = null): Collection
     {
-        return $this->choices(fn (Carbon $start) => now()->lt($start->copy()->subMinutes(self::CLOSES_BEFORE_MINUTES)));
+        return $this->choices(fn (Carbon $start) => now()->lt($start->copy()->subMinutes(self::CLOSES_BEFORE_MINUTES)), $slots);
     }
 
     /** Phone orders: any slot that has not ended, even after it has closed for customers. */
@@ -27,9 +27,9 @@ class Slots
     /** The last moment a customer can still order for this slot, or null when it is closed to them. */
     public function openForCustomersUntil(Slot $slot, string $date): ?Carbon
     {
-        $choice = $this->forCustomers()->firstWhere('key', $date.'_'.$slot->id);
+        $until = Carbon::parse($date)->setTimeFromTimeString($slot->starts_at)->subMinutes(self::CLOSES_BEFORE_MINUTES);
 
-        return $choice ? Carbon::parse($date)->setTimeFromTimeString($slot->starts_at)->subMinutes(self::CLOSES_BEFORE_MINUTES) : null;
+        return $slot->active && now()->lt($until) && in_array($until->dayOfWeek, $slot->days, true) ? $until : null;
     }
 
     /** The slot fields to copy onto an order. */
@@ -46,9 +46,9 @@ class Slots
         ];
     }
 
-    private function choices(callable $open): Collection
+    private function choices(callable $open, ?Collection $slots = null): Collection
     {
-        $slots = Slot::where('active', true)->orderBy('starts_at')->get();
+        $slots ??= Slot::where('active', true)->orderBy('starts_at')->get();
 
         return collect([now()->startOfDay(), now()->addDay()->startOfDay()])->flatMap(
             fn (Carbon $day) => $slots

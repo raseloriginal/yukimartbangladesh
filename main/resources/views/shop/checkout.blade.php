@@ -1,12 +1,4 @@
-@php
-    $phone = phone_label($shop->phone);
-    $ready = $slots->isNotEmpty() && $areas->isNotEmpty();
-@endphp
 <x-trip-page :title="t('shop.checkout')" :back="route('shop.bag')" entry="shop">
-    @if (! $ready)
-        <x-notice :title="t($areas->isEmpty() ? 'shop.no_areas' : 'shop.no_slots', ['phone' => $phone])" />
-        <a href="tel:{{ $shop->phone }}" class="btn min-h-13"><x-icon name="phone" size="24" />{{ t('shop.call_number', ['phone' => $phone]) }}</a>
-    @else
     <form id="checkout" data-shop="checkout" data-ajax data-busy-text="sending" data-offline-text="offline_order" method="post" action="{{ route('shop.checkout') }}" class="flex flex-col gap-7" novalidate>
         <section class="flex flex-col gap-3"><h2 class="text-[20px]">{{ t('shop.you') }}</h2>
             <x-field name="name" :label="t('shop.name')" autocomplete="name" maxlength="100" />
@@ -14,8 +6,10 @@
         </section>
         <section class="flex flex-col gap-3"><h2 class="text-[20px]">{{ t('shop.where') }}</h2>
             <fieldset class="flex flex-col gap-1"><legend class="label mb-1">{{ t('shop.area') }}</legend>
-                <div class="grid grid-cols-2 gap-2">@foreach ($areas as $area)<x-choice name="area_id" :value="$area->id" :label="$area->name" :checked="$areas->count() === 1" />@endforeach</div>
+                <div class="grid grid-cols-2 gap-2">@foreach ($areas as $area)<x-choice name="area_id" :value="$area->id" :label="$area->name"  />@endforeach<x-choice name="area_id" value="0" :label="t('shop.other_area')" /></div>
                 <x-error for="area_id" /></fieldset>
+            <div data-other hidden class="flex flex-col gap-3"><x-field name="area_name" :label="t('shop.area_name')" :placeholder="t('shop.area_name_hint')" maxlength="100" />
+                <p class="flex gap-2 rounded-box border border-line bg-white px-4 py-3"><x-icon name="phone" class="mt-0.5 text-pond" />{{ t('shop.other_help') }}</p></div>
             <x-field name="address" :label="t('shop.address')" autocomplete="street-address" maxlength="300" />
             <x-field name="landmark" :label="t('shop.landmark')" :placeholder="t('shop.landmark_hint')" maxlength="300" />
             <input type="hidden" name="lat"><input type="hidden" name="lng">
@@ -25,10 +19,11 @@
             <p data-here-help class="text-[14px] text-slate">{{ t('shop.here_help') }}</p>
         </section>
         <section class="flex flex-col gap-3"><h2 class="text-[20px]">{{ t('shop.when') }}</h2>
-            <div data-slots role="radiogroup" aria-label="{{ t('shop.when') }}" class="flex flex-col gap-2">@foreach ($slots as $slot)<x-choice name="slot" :value="$slot['key']" :label="$slot['label']" :checked="$loop->first" />@endforeach</div>
+            <p data-slots-note></p>
+            <div data-slots role="radiogroup" aria-label="{{ t('shop.when') }}" class="flex flex-col gap-2"></div>
             <x-error for="slot" />
         </section>
-        <section class="flex flex-col gap-3"><h2 class="text-[20px]">{{ t('shop.coupon') }}</h2>
+        <section data-coupon hidden class="flex flex-col gap-3"><h2 class="text-[20px]">{{ t('shop.coupon') }}</h2>
             <input type="hidden" name="coupon">
             <div data-coupon-form class="flex items-end gap-2"><label class="flex min-w-0 flex-1 flex-col gap-1"><span class="label">{{ t('shop.coupon_label') }}</span><input data-coupon-code maxlength="30" autocomplete="off" class="input"></label><button type="button" data-coupon-use class="btn btn-2">{{ t('shop.coupon_use') }}</button></div>
             <div data-coupon-on hidden class="flex flex-col gap-1"><p class="flex flex-wrap items-center justify-between gap-2"><b class="flex items-center gap-2 text-green"><x-icon name="check-circle" size="22" /><span role="status" data-coupon-text></span></b><button type="button" data-coupon-drop class="min-h-11 font-semibold text-pond underline">{{ t('shop.coupon_drop') }}</button></p>
@@ -37,16 +32,14 @@
         </section>
         <section class="flex flex-col gap-3"><h2 class="text-[20px]">{{ t('shop.cost') }}</h2>
             <x-totals live><div data-lines class="rows"></div><div class="border-t border-line"><div data-discount hidden class="border-b border-line"><x-total-row :label="t('shop.coupon_row')" live="discount" /></div><x-total-row :label="t('shop.delivery')" live="delivery" /></div></x-totals>
-            <p data-cost-later hidden>{{ t('shop.cost_later') }}</p>
+            <div data-left-out hidden class="flex gap-2 rounded-box border border-marigold bg-marigold-light px-4 py-3"><x-icon name="alert" class="mt-0.5" /><span></span></div>
+            <p data-cost-later hidden></p>
             <p class="flex items-center gap-2.5 font-semibold"><x-icon name="cash" size="22" class="text-pond" />{{ t('shop.cash') }}</p>
             <p data-note role="status" hidden class="flex gap-2 rounded-box border border-marigold bg-marigold-light px-4 py-3 font-semibold"><x-icon name="alert" class="mt-0.5" />{{ t('shop.coupon_check') }}</p>
             <x-error />
         </section>
     </form>
-    @endif
-    @if ($ready)
-        <x-slot:footer><button form="checkout" class="btn min-h-13 text-[18px]">{{ t('shop.place') }}</button></x-slot:footer>
-    @endif
+    <x-slot:footer><button form="checkout" class="btn min-h-13 text-[18px]">{{ t('shop.place') }}</button></x-slot:footer>
     <x-slot:dialogs>
         <dialog id="slot-closed" aria-labelledby="slot-closed-title" class="mx-auto mt-auto mb-0 max-h-[90dvh] w-full max-w-[560px] overflow-y-auto rounded-t-[14px] bg-white px-4 py-5 text-ink backdrop:bg-ink/60 lg:mb-auto lg:rounded-[14px]">
             <div class="flex flex-col gap-3.5">

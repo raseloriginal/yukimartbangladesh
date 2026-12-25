@@ -33,7 +33,7 @@ class PointController extends Controller
         $this->check($request, $this->placeRules() + ['phone' => ['required', $this->phoneRule()]]);
         $password = $logins->addSupplier((string) $request->input('_key'), $this->place($request) + ['phone' => Input::phone($request->phone)]);
 
-        return TeamController::passwordReply($request->name, Input::phone($request->phone), $password);
+        return TeamController::passwordReply(User::where('phone', Input::phone($request->phone))->firstOrFail(), $password);
     }
 
     public function updateSupplier(Request $request, int $id)
@@ -57,7 +57,7 @@ class PointController extends Controller
             'stores' => $stores,
             'store' => $store,
             'lots' => $store ? Lot::with('product')->where('point_id', $store->id)->orderByDesc('bought_on')->orderByDesc('id')->get() : collect(),
-            'products' => Product::orderBy('name')->get(),
+            'products' => Product::where('assigned', true)->orderBy('name')->get(),
         ]);
     }
 

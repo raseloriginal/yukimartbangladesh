@@ -9,7 +9,6 @@ use App\Models\User;
 use App\Support\DbUser;
 use App\Support\Limit;
 use App\Support\Once;
-use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -97,16 +96,8 @@ class LoginService
         $password = $this->makePassword();
         try {
             $id = $add($password);
-        } catch (UniqueConstraintViolationException $e) {
-            if (str_contains($e->getMessage(), 'partners_slug')) {
-                throw new UserError(t('errors.slug_taken'), 'slug');
-            }
+        } catch (UniqueConstraintViolationException) {
             throw new UserError(t('errors.phone_taken'), 'phone');
-        } catch (QueryException $e) {
-            if (str_contains($e->getMessage(), 'slug_not_reserved')) {
-                throw new UserError(t('errors.slug_taken'), 'slug');
-            }
-            throw $e;
         }
         if (! Hash::check($password, User::findOrFail($id)->password)) {
             throw new UserError(t('errors.already_added'));

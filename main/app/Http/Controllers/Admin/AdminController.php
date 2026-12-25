@@ -4,20 +4,26 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Partner\TeamController;
+use App\Models\OrderRequest;
 use App\Models\Partner;
 use App\Models\User;
 use App\Services\AdminService;
+use App\Services\CatalogueService;
 use App\Services\LoginService;
+use App\Services\ShopService;
 use App\Support\Input;
 use Closure;
 use Illuminate\Http\Request;
 
-/** Super Admin: adds partners, draws areas and gives them to partners. */
+/** Super Admin: adds partners, draws areas and gives them to partners, and passes on orders nobody serves yet. */
 class AdminController extends Controller
 {
-    public function partners()
+    public function partners(CatalogueService $catalogue)
     {
-        return view('admin.partners', ['partners' => Partner::with('areas', 'owner')->orderBy('id')->get()]);
+        return view('admin.partners', [
+            'partners' => Partner::with('areas', 'owner')->orderBy('id')->get(),
+            'products' => $catalogue->assigned()->countBy('partner_id'),
+        ]);
     }
 
     public function newPartner()
@@ -27,19 +33,17 @@ class AdminController extends Controller
 
     public function addPartner(Request $request, LoginService $logins)
     {
-        $request->merge(['slug' => strtolower(trim((string) $request->slug))]);
         $this->check($request, [
             ...$this->names(),
-            'slug' => ['required', 'regex:/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/'],
             'phone' => ['required', $this->phoneRule()],
         ]);
         $phone = Input::phone($request->phone);
-        $password = $logins->addPartner((string) $request->input('_key'), [...$request->only('name', 'owner_name', 'slug'), 'phone' => $phone]);
-        $partner = Partner::where('slug', $request->slug)->firstOrFail();
+        $password = $logins->addPartner((string) $request->input('_key'), [...$request->only('name', 'owner_name'), 'phone' => $phone]);
+        $user = User::where(['role' => 'partner', 'phone' => $phone])->firstOrFail();
 
-        return TeamController::passwordReply($partner->owner_name, $phone, $password, [
-            'done' => t('admin.added', ['name' => $partner->name]), 'send_to' => t('admin.send_to', ['name' => $partner->owner_name]),
-            'shop' => $partner->link(), 'areas_url' => route('admin.areas', ['partner' => $partner->id]),
+        return TeamController::passwordReply($user, $password, [
+            'done' => t('admin.added', ['name' => $request->name]), 'send_to' => t('admin.send_to', ['name' => $user->name]),
+            'areas_url' => route('admin.areas', ['partner' => $user->partner_id]), 'assign_url' => route('admin.assign', $user->partner_id),
         ]);
     }
 
@@ -55,7 +59,7 @@ class AdminController extends Controller
     {
         $user = User::where('role', 'partner')->findOrFail($id);
 
-        return TeamController::passwordReply($user->name, $user->phone, $logins->newPassword($user));
+        return TeamController::passwordReply($user, $logins->newPassword($user));
     }
 
     public function areas(Request $request)
@@ -78,6 +82,31 @@ class AdminController extends Controller
         $admin->saveArea((string) $request->input('_key'), $id, $request->name, $request->integer('partner_id'), $boundary);
 
         return $this->done(t('areas.saved', ['name' => $request->name]), route('admin.areas'));
+    }
+
+    /** Orders from places no partner serves yet. */
+    public function requests(ShopService $shop)
+    {
+        return view('admin.requests', [
+            'requests' => OrderRequest::orderByRaw("status <> 'waiting'")->orderByDesc('id')->paginate(50),
+            'areas' => $shop->areas(),
+            'partners' => Partner::pluck('name', 'id'),
+        ]);
+    }
+
+    public function giveRequest(Request $request, int $id, AdminService $admin)
+    {
+        $this->check($request, ['area_id' => ['required', 'integer']]);
+        $admin->giveRequest($id, (string) $request->input('_key'), $request->integer('area_id'));
+
+        return $this->done(t('requests.given_now'), route('admin.requests'));
+    }
+
+    public function cancelRequest(Request $request, int $id, AdminService $admin)
+    {
+        $admin->cancelRequest($id, (string) $request->input('_key'));
+
+        return $this->done(t('requests.cancelled_now'), route('admin.requests'));
     }
 
     private function names(): array

@@ -13,11 +13,12 @@ class Role
         $user = $request->user();
 
         if (! $user->canUseApp()) {
+            $panel = $user->panel();
             auth()->logout();
             $request->session()->invalidate();
             abort_if($request->expectsJson(), 401);
 
-            return redirect()->route('login')->with('error', t('login.switched_off'));
+            return redirect()->route('login', $panel)->with('error', t('login.switched_off'));
         }
 
         abort_unless(in_array($user->role, $roles, true), 403);

@@ -20,10 +20,4 @@ class Partner extends Model
     {
         return $this->hasOne(User::class)->where('role', 'partner');
     }
-
-    /** The address customers use, also inside the QR code. */
-    public function link(): string
-    {
-        return rtrim(config('app.url'), '/').'/'.$this->slug;
-    }
 }

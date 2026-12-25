@@ -24,6 +24,12 @@ class Live
         self::send(["partner.$partner"]);
     }
 
+    /** An order from a place no partner serves yet. */
+    public static function newRequest(): void
+    {
+        self::send(['admin']);
+    }
+
     public static function supplierPaid(int $partner): void
     {
         self::send(["partner.$partner", "suppliers.$partner"]);
@@ -39,6 +45,7 @@ class Live
         $channel = match ($user->role) {
             'partner', 'staff' => "partner.$user->partner_id",
             'supplier' => "suppliers.$user->partner_id",
+            'admin' => 'admin',
             default => "user.$user->id",
         };
         $body = rtrim(strtr(base64_encode(json_encode(['channel' => $channel, 'until' => time() + 12 * 3600])), '+/', '-_'), '=');

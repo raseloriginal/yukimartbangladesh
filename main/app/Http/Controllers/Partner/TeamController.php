@@ -14,11 +14,11 @@ use Illuminate\Support\Facades\DB;
 class TeamController extends Controller
 {
     /** The password leaves the server once, in this reply. Only its hash is kept. */
-    public static function passwordReply(string $name, string $phone, string $password, array $more = []): JsonResponse
+    public static function passwordReply(User $user, string $password, array $more = []): JsonResponse
     {
         return response()->json([
             'message' => t('password.ready'),
-            'login' => $more + ['name' => $name, 'phone' => phone_label($phone), 'password' => substr($password, 0, 4).'-'.substr($password, 4), 'url' => route('login')],
+            'login' => $more + ['name' => $user->name, 'phone' => phone_label($user->phone), 'password' => substr($password, 0, 4).'-'.substr($password, 4), 'url' => route('login', $user->panel())],
         ])->header('Cache-Control', 'no-store');
     }
 
@@ -35,13 +35,14 @@ class TeamController extends Controller
     public function store(Request $request, LoginService $logins)
     {
         $this->check($request, [
-            'role' => ['required', 'in:staff,delivery_man'],
             'name' => ['required', 'string', 'max:100'],
             'phone' => ['required', $this->phoneRule()],
         ]);
         $phone = Input::phone($request->phone);
 
-        return self::passwordReply($request->name, $phone, $logins->addPerson((string) $request->input('_key'), $request->role, $request->name, $phone));
+        $password = $logins->addPerson((string) $request->input('_key'), 'delivery_man', $request->name, $phone);
+
+        return self::passwordReply(User::where('phone', $phone)->firstOrFail(), $password);
     }
 
     public function update(Request $request, int $id)
@@ -67,6 +68,6 @@ class TeamController extends Controller
     {
         $user = User::whereIn('role', ['staff', 'delivery_man', 'supplier'])->findOrFail($id);
 
-        return self::passwordReply($user->name, $user->phone, $logins->newPassword($user));
+        return self::passwordReply($user, $logins->newPassword($user));
     }
 }

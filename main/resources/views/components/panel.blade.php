@@ -17,7 +17,9 @@
     ],
         'admin' => [
             'partners' => ['user', 'admin.partners', []],
+            'catalogue' => ['tag', 'admin.products', ['admin.products' => 'product', 'admin.assign' => 'assign']],
             'areas' => ['arrow', 'admin.areas', []],
+            'requests' => ['list', 'admin.requests', []],
         ],
     };
     if ($user->role === 'staff') {
@@ -25,6 +27,8 @@
     }
     // Settlements waiting for the partner, shown beside the Trips page.
     $toCheck = $user->isPartner() ? App\Models\Trip::where('stage', 'submitted')->count() : 0;
+    // Orders from places nobody serves yet, waiting for the admin.
+    $waiting = $user->role === 'admin' ? App\Models\OrderRequest::where('status', 'waiting')->count() : 0;
     $sub = $menu[$section][2] ?? [];
 @endphp
 <x-base :$title :$live>
@@ -38,7 +42,7 @@
             @foreach ($menu as $key => [$icon, $route, $pages])
                 <a href="{{ route($route) }}" @if ($key === $section && ! $pages) aria-current="page" @endif
                    @class(['flex min-h-12 items-center gap-3 rounded-box px-3', 'bg-pond font-bold text-white' => $key === $section, 'font-medium' => $key !== $section])>
-                    <x-icon :name="$icon" size="22" />{{ t('nav.'.$key) }}@if ($key === 'delivery' && $key !== $section)<x-count :n="$toCheck" />@endif
+                    <x-icon :name="$icon" size="22" />{{ t('nav.'.$key) }}@if ($key === 'delivery' && $key !== $section)<x-count :n="$toCheck" />@elseif ($key === 'requests')<x-count :n="$waiting" text="requests.waiting_n" />@endif
                 </a>
                 @if ($key === $section && $pages)
                     <div class="flex flex-col pb-1 pl-[46px]">
@@ -92,7 +96,7 @@
     @foreach ($menu as $key => [$icon, $route])
         <a href="{{ route($route) }}" @class(['relative flex flex-1 flex-col items-center justify-center border-t-4 text-[13px] leading-snug', 'border-pond font-bold text-pond' => $key === $section, 'border-transparent text-slate' => $key !== $section])>
             <x-icon :name="$icon" size="22" />{{ t('nav.'.$key) }}
-            @if ($key === 'delivery')<x-count :n="$toCheck" class="absolute top-0.5 left-1/2 ml-2" />@endif
+            @if ($key === 'delivery')<x-count :n="$toCheck" class="absolute top-0.5 left-1/2 ml-2" />@elseif ($key === 'requests')<x-count :n="$waiting" text="requests.waiting_n" class="absolute top-0.5 left-1/2 ml-2" />@endif
         </a>
     @endforeach
 </nav>

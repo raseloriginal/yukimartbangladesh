@@ -1,7 +1,7 @@
 <x-panel :title="t('team.title')" section="settings" page="team">
     <x-slot:action><button type="button" data-open="person" data-action="{{ route('team.add') }}" class="btn">{{ t('team.add') }}</button></x-slot:action>
     <main class="flex flex-col gap-6 p-4 lg:px-8 lg:py-4">
-        @foreach (['delivery_men' => $deliveryMen, 'staff' => $staff] as $group => $people)
+        @foreach (array_filter(['delivery_men' => $deliveryMen, 'staff' => $staff], fn ($people, $group) => $group === 'delivery_men' || $people->isNotEmpty(), ARRAY_FILTER_USE_BOTH) as $group => $people)
             <section class="flex flex-col gap-2.5">
                 <h2>{{ t('team.'.$group) }}</h2>
                 @if ($people->isEmpty())
@@ -29,7 +29,6 @@
     </main>
     <x-slot:dialogs>
         <x-dialog id="person" :title="t('team.add')" :action="route('team.add')" :save="t('team.save')">
-            <x-field name="role" :label="t('team.role')"><option value="delivery_man">{{ t('team.delivery_men') }}</option><option value="staff">{{ t('team.staff') }}</option></x-field>
             <x-field name="name" :label="t('team.name')" maxlength="100" />
             <x-field name="phone" :label="t('add_order.phone')" inputmode="tel" />
         </x-dialog>

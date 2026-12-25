@@ -9,7 +9,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#0F4C5C">
     @if ($live)<meta name="live" content="{{ App\Services\Live::pass() }}" data-url="{{ config('app.realtime.url') }}">@endif
-    <link rel="manifest" href="{{ $entry === 'shop' ? route('shop.manifest') : route('manifest') }}">
+    <link rel="manifest" href="{{ panel() ? route('manifest.panel', panel()) : route('manifest') }}">
     <link rel="icon" href="/favicon.ico" sizes="32x32">
     <link rel="icon" type="image/svg+xml" href="/images/app/favicon.svg">
     <link rel="apple-touch-icon" href="/images/app/icon-180.png">

@@ -6,11 +6,21 @@ use App\Services\LoginService;
 use App\Support\Input;
 use Illuminate\Http\Request;
 
+/** Each panel has its own address: /admin, /partner, /delivery and /supplier. The login decides whose data it shows. */
 class LoginController extends Controller
 {
-    public function show()
+    /** /admin, /partner and /delivery themselves. */
+    public function open(Request $request)
     {
-        return view('login');
+        return redirect($this->mine($request, $request->path()) ?? route('login', $request->path()));
+    }
+
+    /** Someone logged in to another panel may log in here as someone else. */
+    public function show(Request $request, string $panel)
+    {
+        $home = $this->mine($request, $panel);
+
+        return $home ? redirect($home) : view('login', ['panel' => $panel]);
     }
 
     public function login(Request $request, LoginService $login)
@@ -19,27 +29,21 @@ class LoginController extends Controller
         $login->attempt(Input::phone($request->phone), Input::password($request->password), $request->ip());
         $request->session()->regenerate();
 
-        return redirect('/');
+        return redirect($request->user()->home());
     }
 
     public function logout(Request $request)
     {
+        $panel = $request->user()->panel();
         auth()->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login');
+        return redirect()->route('login', $panel);
     }
 
-    /** Everyone logs in on one page, then goes to their own panel. */
-    public function home(Request $request)
+    private function mine(Request $request, string $panel): ?string
     {
-        return match ($request->user()?->role) {
-            null => redirect()->route('login'),
-            'partner', 'staff' => redirect()->route('orders'),
-            'delivery_man' => redirect()->route('trips.mine'),
-            'supplier' => redirect()->route('supplier'),
-            'admin' => redirect()->route('admin.partners'),
-        };
+        return $request->user()?->panel() === $panel ? $request->user()->home() : null;
     }
 }

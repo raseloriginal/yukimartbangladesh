@@ -4,7 +4,5 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-class Category extends Model
-{
-    use BelongsToPartner;
-}
+/** Part of the admin's product list, the same for everyone. */
+class Category extends Model {}

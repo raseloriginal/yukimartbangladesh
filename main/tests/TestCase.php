@@ -30,7 +30,8 @@ abstract class TestCase extends BaseTestCase
             $this->artisan('migrate:fresh', ['--database' => 'owner', '--force' => true]);
             self::$migrated = true;
         } else {
-            $this->owner()->statement('TRUNCATE partners, users, sessions, cache CASCADE');
+            $this->owner()->statement('TRUNCATE partners, users, sessions, cache, categories, catalogue, requests CASCADE');
+            $this->owner()->statement('ALTER SEQUENCE app.order_numbers RESTART');
         }
         $this->travelTo(now()->setTime(9, 0)); // both of today's slots are open
     }
@@ -52,7 +53,7 @@ abstract class TestCase extends BaseTestCase
     {
         $add = fn (string $table, array $row) => $this->owner()->table($table)->insertGetId($row);
         $s = (object) [];
-        $s->partner = $p = $add('partners', ['name' => "Partner $n", 'owner_name' => 'Owner', 'phone' => "0100000000$n", 'slug' => "partner-$n", 'free_delivery_min' => 100000]);
+        $s->partner = $p = $add('partners', ['name' => "Partner $n", 'owner_name' => 'Owner', 'phone' => "0100000000$n", 'free_delivery_min' => 100000]);
         $s->supplier1 = $add('collection_points', ['partner_id' => $p, 'kind' => 'supplier', 'name' => 'S1', 'phone' => "0102000000$n", 'lat' => 24.38, 'lng' => 88.59]);
         $s->supplier2 = $add('collection_points', ['partner_id' => $p, 'kind' => 'supplier', 'name' => 'S2', 'phone' => "0102100000$n", 'lat' => 24.37, 'lng' => 88.60]);
         $s->store = $add('collection_points', ['partner_id' => $p, 'kind' => 'own_store', 'name' => 'Store', 'lat' => 24.37, 'lng' => 88.60]);
@@ -67,10 +68,13 @@ abstract class TestCase extends BaseTestCase
         $s->areaNoCost = $add('areas', ['partner_id' => $p, 'name' => 'Area B', 'boundary' => '[[24.3,88.5]]']);
         $s->morning = $add('slots', ['partner_id' => $p, 'name' => 'সকাল', 'starts_at' => '10:00', 'ends_at' => '12:00', 'days' => '{0,1,2,3,4,5,6}']);
         $s->afternoon = $add('slots', ['partner_id' => $p, 'name' => 'বিকেল', 'starts_at' => '16:00', 'ends_at' => '18:00', 'days' => '{0,1,2,3,4,5,6}']);
-        $s->category = $add('categories', ['partner_id' => $p, 'name' => 'চাল-ডাল']);
-        $product = fn ($name, $price) => $add('products', ['partner_id' => $p, 'category_id' => $s->category, 'name' => $name, 'unit' => '1 কেজি', 'selling_price' => $price]);
-        $s->rice = $product('চাল', 7000);
-        $s->oil = $product('তেল', 19000);
+        // The admin's list is the same for every partner.
+        $s->category = $this->owner()->table('categories')->value('id') ?? $add('categories', ['name' => 'চাল-ডাল']);
+        $item = fn ($name) => $this->owner()->table('catalogue')->where('name', $name)->value('id') ?? $add('catalogue', ['category_id' => $s->category, 'name' => $name, 'unit' => '1 কেজি']);
+        $s->riceItem = $item('চাল');
+        $s->oilItem = $item('তেল');
+        $s->rice = $add('products', ['partner_id' => $p, 'catalogue_id' => $s->riceItem, 'selling_price' => 7000]);
+        $s->oil = $add('products', ['partner_id' => $p, 'catalogue_id' => $s->oilItem, 'selling_price' => 19000]);
         foreach ([[$s->rice, $s->supplier1, 6200], [$s->rice, $s->supplier2, 6300], [$s->oil, $s->supplier1, 17500]] as [$item, $point, $cost]) {
             $this->owner()->table('supplier_products')->insert(['partner_id' => $p, 'product_id' => $item, 'point_id' => $point, 'cost_price' => $cost]);
         }

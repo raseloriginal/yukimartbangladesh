@@ -41,6 +41,6 @@ BUILD
 )
 rm -rf "$build"
 
-code() { curl -ksS -m 20 -o /dev/null -w '%{http_code}' "$@" "https://$DOMAIN/login" || true; }
+code() { curl -ksS -m 20 -o /dev/null -w '%{http_code}' "$@" "https://$DOMAIN/partner/login" || true; }
 echo "Login page on this server: $(code --resolve "$DOMAIN:443:127.0.0.1")"
 echo "Login page from the internet: $(code)"

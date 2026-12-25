@@ -25,6 +25,18 @@ class User extends Authenticatable
         return $this->active && ($this->role === 'admin' || $this->partner?->active);
     }
 
+    /** The panel this person works in, as in its address: /partner. */
+    public function panel(): string
+    {
+        return ['admin' => 'admin', 'delivery_man' => 'delivery', 'supplier' => 'supplier'][$this->role] ?? 'partner';
+    }
+
+    /** The first page of that panel. */
+    public function home(): string
+    {
+        return route(['admin' => 'admin.partners', 'delivery' => 'trips.mine', 'supplier' => 'supplier', 'partner' => 'orders'][$this->panel()]);
+    }
+
     public function isPartner(): bool
     {
         return $this->role === 'partner';
