@@ -33,7 +33,7 @@
 @endphp
 <x-base :$title :$live>
 <div class="lg:flex">
-    <aside class="sticky top-0 hidden h-dvh w-[232px] flex-none flex-col overflow-y-auto border-r border-line bg-white px-3 py-5 lg:flex">
+    <aside class="side-menu sticky top-0 hidden h-dvh w-[232px] flex-none flex-col overflow-y-auto border-r border-line bg-white px-3 py-5 lg:flex">
         <div class="px-3 pb-4">
             <x-logo class="my-0.5 h-8 self-start" />
             <div class="text-slate">{{ $user->partner?->name ?? t('admin.role') }}</div>
@@ -92,7 +92,7 @@
         {{ $footer ?? '' }}
     </div>
 </div>
-<nav aria-label="{{ t('nav.main') }}" class="fixed inset-x-0 bottom-0 z-[1000] flex h-16 border-t border-line bg-white lg:hidden">
+<nav aria-label="{{ t('nav.main') }}" class="bottom-menu fixed inset-x-0 bottom-0 z-[1000] flex h-16 border-t border-line bg-white lg:hidden">
     @foreach ($menu as $key => [$icon, $route])
         <a href="{{ route($route) }}" @class(['relative flex flex-1 flex-col items-center justify-center border-t-4 text-[13px] leading-snug', 'border-pond font-bold text-pond' => $key === $section, 'border-transparent text-slate' => $key !== $section])>
             <x-icon :name="$icon" size="22" />{{ t('nav.'.$key) }}

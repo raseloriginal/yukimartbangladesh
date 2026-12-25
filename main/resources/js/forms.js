@@ -1,3 +1,4 @@
+import { startBar, stopBar } from './smooth';
 import { $, $$, T, uuid } from './util';
 
 const keys = new WeakMap();
@@ -32,6 +33,7 @@ async function send(form, button) {
     data.set('_key', keyFor(form));
 
     form.dataset.busy = '1';
+    startBar();
     let label = button?.innerHTML;
     if (button) {
         button.disabled = true;
@@ -74,6 +76,7 @@ async function send(form, button) {
         if ('again' in form.dataset) label = T.again;
     } finally {
         delete form.dataset.busy;
+        if (!leaving) stopBar();
         if (button && !leaving) {
             button.disabled = false;
             button.innerHTML = label;

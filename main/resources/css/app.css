@@ -43,6 +43,18 @@
     ::placeholder { color: var(--color-slate); opacity: 1; }
     :focus-visible { outline: 3px solid var(--color-marigold); outline-offset: 2px; }
     [hidden] { display: none !important; }
+
+    /* A press shows at once and lets go softly. No waiting for a second tap to zoom. */
+    a, button, summary, label:has(input[type='checkbox']), label:has(input[type='radio']) {
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+        transition: scale 0.18s ease-out, filter 0.18s ease-out, background-color 0.18s ease-out, border-color 0.18s ease-out;
+    }
+    :is(a, button, summary, label:has(input[type='checkbox']), label:has(input[type='radio'])):active:not(:disabled) {
+        scale: 0.97;
+        filter: brightness(0.93);
+        transition-duration: 0s;
+    }
 }
 
 @layer components {
@@ -82,6 +94,14 @@
 
     .dialog { @apply m-auto max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-[560px] overflow-y-auto rounded-[14px] bg-white p-4 text-ink lg:p-6; }
     .dialog::backdrop { background: rgba(20, 35, 42, 0.6); }
+    .dialog:not([open]) { pointer-events: none; }
+    /* On a phone it comes up from the bottom, where the thumb is. --keyboard is set by smooth.js. */
+    @media (width < 1024px) {
+        .dialog { @apply mb-[var(--keyboard,0px)] max-h-[calc(92dvh-var(--keyboard,0px))] w-full overscroll-contain rounded-b-none pb-[max(16px,env(safe-area-inset-bottom))]; }
+        html:has(dialog[open]) { overflow: hidden; }
+    }
+
+    .loading-bar { @apply fixed inset-x-0 top-0 z-[2000] h-1 origin-left bg-marigold; animation: loading 12s cubic-bezier(0.1, 0.8, 0.2, 1) both; }
 
     /* The bag's bottom bar goes away together with its button. */
     footer:has(> [data-go][hidden]) { display: none !important; }
@@ -93,6 +113,37 @@
 
     .leaflet-container { font: inherit !important; }
     [data-trip-map='collect'] .leaflet-bottom { bottom: 14px !important; }
+}
+
+@keyframes loading {
+    from { scale: 0 1; }
+    to { scale: 0.95 1; }
+}
+
+/* Movement, only for people who have not switched it off on their phone. An older browser simply shows things at once. */
+@media (prefers-reduced-motion: no-preference) {
+    /* Switched on in base.blade.php: from this file it is sometimes read too late. */
+    ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0.18s; }
+
+    /* The menu stays where it is while the page changes. Not under an open form, or it would jump on top of it. */
+    :root:not(:has(dialog[open])) .bottom-menu { view-transition-name: bottom-menu; }
+    :root:not(:has(dialog[open])) .side-menu { view-transition-name: side-menu; }
+
+    .dialog, .dialog::backdrop { transition: translate 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease-out, display 0.24s allow-discrete, overlay 0.24s allow-discrete; }
+    .dialog:not([open]), .dialog:not([open])::backdrop { opacity: 0; }
+    @starting-style {
+        .dialog[open], .dialog[open]::backdrop { opacity: 0; }
+    }
+    .dialog:not([open]) { translate: 0 12px; }
+    @starting-style {
+        .dialog[open] { translate: 0 12px; }
+    }
+    @media (width < 1024px) {
+        .dialog:not([open]) { translate: 0 100%; opacity: 1; }
+        @starting-style {
+            .dialog[open] { translate: 0 100%; opacity: 1; }
+        }
+    }
 }
 
 @keyframes toast {
