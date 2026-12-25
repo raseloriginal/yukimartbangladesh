@@ -40,6 +40,7 @@ First-time setup is in `README.md`.
 - `app/Services/ShopService.php` the customer website: coupon, placing an order, check order. `Http/Middleware/Shop.php` finds the shop from `/{slug}`.
 - `app/Services/SupplierAccount.php` what a supplier sees. `AdminService.php` partners and areas; new partner logins are in `LoginService.php`.
 - `app/Http/Controllers/AppController.php` install manifests (one for the panels, one per shop) and the offline page; `public/sw.js` the service worker.
+- Brand: `components/logo.blade.php` is the only copy of the logo; icons and the link-share picture are in `public/images/app` (from the owner's logo kit), `public/favicon.ico` beside them.
 - `app/Support/Limit.php` counts tries (logins, order lookups, web orders).
 - `app/Services/Live.php` tells `realtime/` after a commit.
 - `lang/bn/ui.php` **every** word a user reads, including errors and script messages.

@@ -80,7 +80,7 @@
         </aside>
     </main>
     <footer class="border-t border-line lg:bg-white"><div class="mx-auto flex max-w-[1312px] items-center justify-between gap-4 px-4 pt-5 pb-7 text-[14px] text-slate lg:px-6 lg:py-4 lg:text-[15px]">
-        <b class="text-[20px] font-extrabold text-pond">{{ t('app') }}</b><span class="lg:hidden">{{ t('shop.cash_short') }}</span>@if ($areas->isNotEmpty())<span class="max-lg:hidden">{{ t('shop.serves', ['areas' => $areas->pluck('name')->join(', ', t('shop.and'))]) }}</span>@endif
+        <x-logo class="h-6 flex-none" /><span class="lg:hidden">{{ t('shop.cash_short') }}</span>@if ($areas->isNotEmpty())<span class="max-lg:hidden">{{ t('shop.serves', ['areas' => $areas->pluck('name')->join(', ', t('shop.and'))]) }}</span>@endif
     </div></footer>
     <a data-bar hidden href="{{ route('shop.bag') }}" class="sticky bottom-0 z-30 block border-t border-line bg-white px-4 pt-3 pb-4 lg:hidden">
         <span class="flex min-h-15 items-center gap-3 rounded-box bg-pond px-4 py-1.5 text-white">

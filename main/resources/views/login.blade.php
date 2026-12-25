@@ -1,6 +1,6 @@
 <x-base :title="t('login.title')">
 <main class="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col gap-12 px-5 pt-[72px] pb-6 lg:justify-center lg:pt-6">
-    <div class="text-[44px] leading-[1.2] font-extrabold text-pond">{{ t('app') }}</div>
+    <x-logo class="h-13 self-start" />
     <form method="post" action="{{ route('login') }}" class="flex flex-col gap-5">
         @csrf
         <h1 class="text-[26px]">{{ t('login.title') }}</h1>

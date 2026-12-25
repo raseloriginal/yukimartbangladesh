@@ -31,7 +31,7 @@
 <div class="lg:flex">
     <aside class="sticky top-0 hidden h-dvh w-[232px] flex-none flex-col overflow-y-auto border-r border-line bg-white px-3 py-5 lg:flex">
         <div class="px-3 pb-4">
-            <div class="text-[28px] leading-[1.2] font-extrabold text-pond">{{ t('app') }}</div>
+            <x-logo class="my-0.5 h-8 self-start" />
             <div class="text-slate">{{ $user->partner?->name ?? t('admin.role') }}</div>
         </div>
         <nav aria-label="{{ t('nav.main') }}" class="flex flex-col gap-1">

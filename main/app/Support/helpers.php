@@ -64,9 +64,10 @@ function phone_label(string $phone): string
 /** The service worker. A new build or a new offline page gives it a new address, so phones fetch it again. */
 function worker_url(): string
 {
-    $build = public_path('build/manifest.json');
+    // Everything the phone keeps: scripts and fonts, the icons, and the offline page with its logo.
+    $kept = [public_path('build/manifest.json'), ...glob(public_path('images/app/*')), resource_path('views/offline.blade.php'), resource_path('views/components/logo.blade.php')];
 
-    return '/sw.js?v='.substr(md5((is_file($build) ? file_get_contents($build) : '').json_encode(t('offline'))), 0, 10);
+    return '/sw.js?v='.substr(md5(implode('', array_map(md5_file(...), array_filter($kept, is_file(...)))).json_encode(t('offline'))), 0, 10);
 }
 
 /** আজ বিকেল 4টা–6টা, for an order as the customer website gets it from the database. */
