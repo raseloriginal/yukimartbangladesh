@@ -25,6 +25,7 @@ class ShopController extends Controller
             'products' => $products,
             'categories' => Category::whereIn('id', $products->pluck('category_id'))->orderBy('id')->get()
                 ->each(fn ($c) => $c->picture = $products->where('category_id', $c->id)->first(fn ($p) => $p->photo) ?? $products->firstWhere('category_id', $c->id)),
+            'boundaries' => $this->service->boundaries(),
             ...$this->config($products),
         ]);
     }

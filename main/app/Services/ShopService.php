@@ -32,6 +32,12 @@ class ShopService
         return collect(DB::select('SELECT * FROM app.shop_areas()'))->keyBy('id');
     }
 
+    /** The outline of each open area, by id: [[lat, lng], ...]. */
+    public function boundaries(): Collection
+    {
+        return collect(DB::select('SELECT * FROM app.shop_boundaries()'))->mapWithKeys(fn ($area) => [$area->id => json_decode($area->boundary)]);
+    }
+
     /** Selling prices of every partner with an open area: partner_id, catalogue_id, product_id, price. */
     public function prices(): Collection
     {

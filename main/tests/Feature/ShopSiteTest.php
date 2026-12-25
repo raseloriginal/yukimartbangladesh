@@ -75,6 +75,21 @@ class ShopSiteTest extends TestCase
         $this->get('/')->assertSee('চাল');
     }
 
+    public function test_the_page_can_find_the_area_from_the_location(): void
+    {
+        $one = $this->shop();
+        $outline = [[24.3, 88.5], [24.4, 88.5], [24.4, 88.6]];
+        $this->owner()->table('areas')->update(['boundary' => json_encode($outline)]);
+        $read = function () {
+            preg_match('#id="shop-boundaries">(.*?)</script>#s', $this->visitor()->get('/')->assertOk()->assertSee(t('shop.ask_title'))->getContent(), $found);
+
+            return json_decode($found[1], true);
+        };
+        $this->assertSame([$one->area => $outline], $read()); // not the area without a delivery cost
+        $this->owner()->table('partners')->update(['active' => false]);
+        $this->assertSame([], $read());
+    }
+
     public function test_the_area_decides_who_gets_the_order_and_at_which_price(): void
     {
         [$one, $two] = [$this->shop('1'), $this->shop('2')];

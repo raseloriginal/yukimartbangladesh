@@ -101,13 +101,16 @@ function start(config) {
         const areaSelect = $('[data-area]');
         areaSelect.value = area ?? '';
         areaSelect.addEventListener('change', () => setArea(areaSelect.value));
+        const askArea = areaPopup(areaSelect);
 
         const cards = $$('[data-product]').map((el) => ({ el, id: Number(el.dataset.product), of: el.dataset.of, name: plain($('[data-name]', el).textContent) }));
         page.addEventListener('click', (event) => {
             const button = event.target.closest('[data-add], [data-less]');
             if (!button) return;
             const card = button.closest('[data-product]');
-            put(Number(card.dataset.product), 'add' in button.dataset ? 1 : -1);
+            const id = Number(card.dataset.product);
+            if (area === null && 'add' in button.dataset) return askArea(id);
+            put(id, 'add' in button.dataset ? 1 : -1);
             // The pressed button may be hidden now: keep the keyboard in the same place.
             if (!button.offsetParent) $$('[data-add]', card).find((b) => b.offsetParent)?.focus();
         });
@@ -117,6 +120,7 @@ function start(config) {
                 const p = products.get(id);
                 const can = priceOf(p) !== null;
                 const n = bag.get(id) ?? 0;
+                el.classList.toggle('order-last', !can); // what this area has comes first
                 $('[data-price]', el).textContent = can ? priceText(p) : '';
                 $('[data-no]', el).hidden = can;
                 $('[data-no]', el).textContent = whyNot();
@@ -180,6 +184,58 @@ function start(config) {
         $('[data-home]').addEventListener('click', (e) => { e.preventDefault(); goHome(); });
         window.addEventListener('popstate', filter);
         filter();
+    }
+
+    /** Asks where the customer is: by the phone's location, or from the list. Nothing goes into the bag before that. */
+    function areaPopup(areaSelect) {
+        const dialog = $('#ask-area');
+        const boundaries = Object.entries(JSON.parse($('#shop-boundaries').textContent));
+        const button = $('[data-locate]', dialog);
+        const problem = $('[data-locate-problem]', dialog);
+        const later = box(() => sessionStorage, 'area-later'); // closed once: not again in this tab, until + is pressed
+        let wanted = null; // the product whose + opened this
+        const say = (message) => {
+            $('span', problem).textContent = message;
+            problem.hidden = !message;
+        };
+        const choose = (id) => {
+            const product = products.get(wanted);
+            setArea(id);
+            areaSelect.value = id;
+            dialog.close();
+            if (product && priceOf(product) !== null) put(product.id, 1);
+        };
+        dialog.addEventListener('close', () => { wanted = null; later.set(true); say(''); });
+        dialog.addEventListener('click', (event) => {
+            const pick = event.target.closest('[data-pick-area]');
+            if (pick) choose(pick.dataset.pickArea);
+        });
+        button.addEventListener('click', () => {
+            const label = $('span', button);
+            const old = label.textContent;
+            const done = (message) => {
+                button.disabled = false;
+                label.textContent = old;
+                if (dialog.open) say(message);
+            };
+            say('');
+            button.disabled = true;
+            label.textContent = T.finding;
+            if (!navigator.geolocation) return done(T.locate_off);
+            navigator.geolocation.getCurrentPosition(({ coords }) => {
+                // A computer may only know the city: that would pick a wrong area.
+                if (coords.accuracy > 1000) return done(T.locate_off);
+                const found = boundaries.find(([, corners]) => inside(corners, coords.latitude, coords.longitude));
+                done(found ? '' : T.locate_none);
+                if (found && dialog.open) choose(found[0]);
+            }, () => done(T.locate_off), { enableHighAccuracy: true, timeout: 15000 });
+        });
+        const open = (product = null) => {
+            wanted = product;
+            dialog.showModal();
+        };
+        if (area === null && !later.get()) open();
+        return open;
     }
 
     function bagPage() {
@@ -399,6 +455,14 @@ function start(config) {
             $('[data-coupon-text]').textContent = coupon ? text('coupon_on', { amount: taka(t.discount) }) : '';
         });
     }
+}
+
+/** Is the place inside this outline? Counts how many sides lie to one side of it. */
+function inside(corners, lat, lng) {
+    return corners.reduce((is, [aLat, aLng], i) => {
+        const [bLat, bLng] = corners.at(i - 1);
+        return (aLat > lat) !== (bLat > lat) && lng < ((bLng - aLng) * (lat - aLat)) / (bLat - aLat) + aLng ? !is : is;
+    }, false);
 }
 
 /** The same letter can be typed in two ways (য়), and capital letters do not matter. */

@@ -33,7 +33,7 @@ class SeparationTest extends TestCase
         foreach ($this->tables() as $table) {
             $this->assertSame(['categories' => 1, 'catalogue' => 2][$table] ?? 0, DB::table($table)->count(), $table);
         }
-        foreach (['shop_areas', 'shop_prices', 'shop_slots', 'assigned'] as $door) {
+        foreach (['shop_areas', 'shop_boundaries', 'shop_prices', 'shop_slots', 'assigned'] as $door) {
             $this->assertSame([], DB::select("SELECT * FROM app.$door()"));
         }
     }
