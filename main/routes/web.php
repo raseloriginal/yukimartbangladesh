@@ -160,6 +160,7 @@ Route::prefix('admin')->middleware(['auth', 'role:admin'])->controller(AdminCont
     Route::post('people/{id}/new-password', 'newPassword')->name('new-password');
     Route::get('areas', 'areas')->name('areas');
     Route::post('areas/{id?}', 'saveArea')->name('areas.save');
+    Route::post('areas/{id}/delete', 'deleteArea')->name('areas.delete');
     Route::get('requests', 'requests')->name('requests');
     Route::post('requests/{id}/give', 'giveRequest')->name('requests.give');
     Route::post('requests/{id}/cancel', 'cancelRequest')->name('requests.cancel');

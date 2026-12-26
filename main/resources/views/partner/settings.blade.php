@@ -55,6 +55,7 @@
                         <div class="flex flex-col gap-1.5 px-4 py-2">
                             <label class="flex items-center justify-between gap-3"><b>{{ $area->name }}</b><input name="cost[{{ $area->id }}]" value="{{ $area->delivery_cost === null ? '' : taka($area->delivery_cost) }}" inputmode="numeric" autocomplete="off" class="input input-money w-[120px]"></label>
                             @if ($area->delivery_cost === null)<p class="-mx-2 flex gap-2 rounded-box border border-marigold bg-marigold-light px-3 py-2 font-semibold"><x-icon name="alert" class="mt-0.5" />{{ t('settings.cost_missing') }}</p>@endif
+                            @unless ($area->active)<p class="flex gap-2 text-slate"><x-icon name="lock" class="mt-0.5" />{{ t('areas.closed_by_admin') }}</p>@endunless
                             <x-error for="cost[{{ $area->id }}]" />
                         </div>
                     @empty<p class="px-4 py-3">{{ t('settings.no_areas') }}</p>@endforelse

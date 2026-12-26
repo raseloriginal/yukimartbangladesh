@@ -1,7 +1,7 @@
 import './pwa';
 import { clearErrors, showError } from './forms';
 import { orderTotals } from './totals';
-import { $, $$, T, clone, taka, text, uuid } from './util';
+import { $, $$, T, clone, inside, taka, text, uuid } from './util';
 
 /** The customer website. The bag lives on this phone; the server works every amount out again. */
 const page = $('[data-shop]');
@@ -455,14 +455,6 @@ function start(config) {
             $('[data-coupon-text]').textContent = coupon ? text('coupon_on', { amount: taka(t.discount) }) : '';
         });
     }
-}
-
-/** Is the place inside this outline? Counts how many sides lie to one side of it. */
-function inside(corners, lat, lng) {
-    return corners.reduce((is, [aLat, aLng], i) => {
-        const [bLat, bLng] = corners.at(i - 1);
-        return (aLat > lat) !== (bLat > lat) && lng < ((bLng - aLng) * (lat - aLat)) / (bLat - aLat) + aLng ? !is : is;
-    }, false);
 }
 
 /** The same letter can be typed in two ways (য়), and capital letters do not matter. */

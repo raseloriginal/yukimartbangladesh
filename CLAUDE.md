@@ -50,7 +50,7 @@ First-time setup is in `README.md`.
 - `app/Support/Limit.php` counts tries (logins, order lookups, web orders).
 - `app/Services/Live.php` tells `realtime/` after a commit.
 - `lang/bn/ui.php` **every** word a user reads, including errors and script messages.
-- `resources/views/components` building blocks; `resources/views/partner` and `resources/views/trip` (delivery man) and `resources/views/shop` (customer), `supplier` and `admin` pages; `resources/js` forms, order form, prices, maps, the delivery man's pages, live reload. `shop.js` is the customer website's own small script; `totals.js` is the on-screen copy of `OrderTotals.php`; `areas.js` draws areas; `assign.js` ticks products; `smooth.js` the loading bar and forms above the keyboard.
+- `resources/views/components` building blocks; `resources/views/partner` and `resources/views/trip` (delivery man) and `resources/views/shop` (customer), `supplier` and `admin` pages; `resources/js` forms, order form, prices, maps, the delivery man's pages, live reload. `shop.js` is the customer website's own small script; `totals.js` is the on-screen copy of `OrderTotals.php`; `areas.js` draws areas; `geometry.js` is the on-screen copy of `app/Support/Shape.php` (size, crossing, overlap); `assign.js` ticks products; `smooth.js` the loading bar and forms above the keyboard.
 - `tests/Feature` runs against real PostgreSQL through the website's own database role.
 
 ## Rules that must hold
@@ -74,6 +74,8 @@ First-time setup is in `README.md`.
 - Web orders: 5 an hour per phone number. Retries, refused orders and phone orders are not counted.
 - **Suppliers** only read: their own ledger rows and cost prices. Product names come from `app.supplier_goods()`, because `products` holds the selling price. They also read the note of a payment.
 - **The admin** reaches only products, who sells what, partners, partner logins, areas and `requests`, never a partner's business data or cost prices. An area with customers or orders cannot move to another partner. A moved area loses its delivery cost.
+- Two areas never share ground and a boundary never crosses itself: `AdminService::checkShape` refuses it when a boundary changes. Corners near a neighbour snap to its line. A closed area (`areas.active`) is off the website only; phone orders go on. Only an area nobody has used can be deleted.
+- The place search on the area page sends the typed words to `MAP_SEARCH_URL` (OpenStreetMap Nominatim): one request per press, never while typing.
 - The service worker keeps only scripts, fonts and pictures. Never let it keep a page: pages hold names and amounts.
 - A trip takes one or more areas of one day and slot (`area_ids`). `trips.area_id` is only the first; show `trips.area_names`, and an order's own area for each stop.
 - Links are fetched when a finger touches them (speculation rules in `base.blade.php`), so a GET must never change anything. `DropPrefetched` throws fetched pages away after every save.

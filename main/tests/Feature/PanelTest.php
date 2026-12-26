@@ -222,10 +222,62 @@ class PanelTest extends TestCase
         $this->save($admin, "/admin/areas/$area->id", $new(['name' => 'স্টেশন', 'partner_id' => $two->partner]))->assertOk();
         $moved = $this->owner()->table('areas')->find($area->id);
         $this->assertSame([$two->partner, 'স্টেশন', null], [$moved->partner_id, $moved->name, $moved->delivery_cost]);
+        $elsewhere = json_encode([[24.5, 88.59], [24.51, 88.6], [24.5, 88.61]]);
         // One with customers stays, but its shape can change and the delivery cost is kept.
-        $this->save($admin, "/admin/areas/$one->area", $new(['partner_id' => $two->partner]))->assertJsonPath('errors.partner_id.0', t('errors.area_in_use'));
-        $this->save($admin, "/admin/areas/$one->area", $new())->assertOk();
+        $this->save($admin, "/admin/areas/$one->area", $new(['partner_id' => $two->partner, 'boundary' => $elsewhere]))->assertJsonPath('errors.partner_id.0', t('errors.area_in_use'));
+        $this->save($admin, "/admin/areas/$one->area", $new(['boundary' => $elsewhere]))->assertOk();
         $this->assertSame(2000, $this->owner()->table('areas')->find($one->area)->delivery_cost);
+    }
+
+    public function test_areas_never_share_ground_or_cross_themselves(): void
+    {
+        $one = $this->shop();
+        $admin = $this->admin();
+        $square = fn ($lat, $lng) => [[$lat, $lng], [$lat, $lng + 0.01], [$lat + 0.01, $lng + 0.01], [$lat + 0.01, $lng]];
+        $send = fn (array $boundary, string $name = 'x', string $id = '', array $more = []) => $this->save($admin, "/admin/areas$id", $more + ['name' => $name, 'partner_id' => $one->partner, 'boundary' => json_encode($boundary)]);
+
+        $send($square(24.37, 88.59), 'মাঝের')->assertOk()->assertJsonPath('message', t('areas.saved_no_cost', ['name' => 'মাঝের', 'partner' => $this->owner()->table('partners')->find($one->partner)->name]));
+        $id = $this->owner()->table('areas')->where('name', 'মাঝের')->value('id');
+        $over = t('js.overlaps', ['names' => 'মাঝের']);
+        $send($square(24.375, 88.595))->assertJsonPath('errors.boundary.0', $over); // a corner over it
+        $send($square(24.37, 88.59))->assertJsonPath('errors.boundary.0', $over); // the same place
+        $send([[24.372, 88.592], [24.372, 88.594], [24.374, 88.594]])->assertJsonPath('errors.boundary.0', $over); // inside it
+        $send([[24.374, 88.58], [24.374, 88.61], [24.376, 88.61], [24.376, 88.58]])->assertJsonPath('errors.boundary.0', $over); // across it, no corner inside
+        $send([[24.5, 88.5], [24.51, 88.53], [24.52, 88.51], [24.495, 88.52]])->assertJsonPath('errors.boundary.0', t('js.crosses'));
+
+        // Side by side is fine, also with a corner on the neighbour's line, and a double tap leaves one corner.
+        $send($square(24.37, 88.6), 'পাশের')->assertOk();
+        $send([[24.38, 88.59], [24.38, 88.59], [24.38, 88.593333], [24.39, 88.593333]], 'ওপরের')->assertOk();
+        $this->assertCount(3, json_decode($this->owner()->table('areas')->where('name', 'ওপরের')->value('boundary')));
+
+        // An area can move inside its own old place. One that was already over another can still get a new name.
+        $send($square(24.3701, 88.59), 'মাঝের', "/$id")->assertJsonPath('errors.boundary.0', t('js.overlaps', ['names' => 'ওপরের']));
+        $send([[24.371, 88.591], [24.371, 88.599], [24.379, 88.599]], 'মাঝের', "/$id")->assertOk();
+        $this->owner()->table('areas')->where('name', 'পাশের')->update(['boundary' => json_encode($square(24.37, 88.59))]);
+        $send([[24.371, 88.591], [24.371, 88.599], [24.379, 88.599]], 'নতুন নাম', "/$id")->assertOk();
+    }
+
+    public function test_the_admin_closes_and_deletes_areas(): void
+    {
+        $one = $this->shop();
+        $admin = $this->admin();
+        $data = ['name' => 'Area A', 'partner_id' => $one->partner, 'boundary' => json_encode([[24.3, 88.5], [24.31, 88.5], [24.3, 88.51]])];
+        $value = 'value="'.$one->area.'"';
+        $this->save($admin, "/admin/areas/$one->area", $data)->assertOk();
+        $this->assertStringContainsString($value, $this->get('/checkout')->getContent());
+        $this->save($admin, "/admin/areas/$one->area", $data + ['active' => 0])->assertOk();
+        $this->assertStringNotContainsString($value, $this->get('/checkout')->getContent());
+        $this->actingAs($one->owner)->get('/partner/settings')->assertSee(t('areas.closed_by_admin'));
+        $this->actingAs($one->owner)->get('/partner/orders/new')->assertOk()->assertSee('Area A'); // phone orders go on
+        $this->save($admin, "/admin/areas/$one->area", $data + ['active' => 1])->assertOk();
+        $this->assertStringContainsString($value, $this->get('/checkout')->getContent());
+
+        $this->save($admin, "/admin/areas/$one->area/delete")->assertJsonPath('message', t('errors.area_has_history')); // it has customers
+        $this->save($one->owner, "/admin/areas/$one->areaNoCost/delete")->assertForbidden();
+        $key = (string) Str::uuid();
+        $this->save($admin, "/admin/areas/$one->areaNoCost/delete", [], $key)->assertOk();
+        $this->save($admin, "/admin/areas/$one->areaNoCost/delete", [], $key)->assertOk(); // a double tap
+        $this->assertSame([$one->area], $this->owner()->table('areas')->pluck('id')->all());
     }
 
     public function test_the_first_admin_is_made_on_the_server(): void

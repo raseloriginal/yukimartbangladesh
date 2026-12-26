@@ -37,3 +37,11 @@ export function clone(id, values) {
     $$('[data-put]', row).forEach((el) => { el.textContent = values[el.dataset.put]; });
     return row;
 }
+
+/** Is the place inside this outline? Counts how many sides lie to one side of it. */
+export function inside(corners, lat, lng) {
+    return corners.reduce((is, [aLat, aLng], i) => {
+        const [bLat, bLng] = corners.at(i - 1);
+        return (aLat > lat) !== (bLat > lat) && lng < ((bLng - aLng) * (lat - aLat)) / (bLat - aLat) + aLng ? !is : is;
+    }, false);
+}

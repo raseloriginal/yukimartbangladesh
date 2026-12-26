@@ -12,6 +12,7 @@ use App\Services\CatalogueService;
 use App\Services\LoginService;
 use App\Services\ShopService;
 use App\Support\Input;
+use App\Support\Shape;
 use Closure;
 use Illuminate\Http\Request;
 
@@ -78,10 +79,15 @@ class AdminController extends Controller
             'partner_id' => ['required', 'integer', 'exists:partners,id'],
             'boundary' => ['required', 'array', 'list', 'max:100', $this->shapeRule()],
         ]);
-        $boundary = array_map(fn ($corner) => [round($corner[0], 6), round($corner[1], 6)], $request->boundary);
-        $admin->saveArea((string) $request->input('_key'), $id, $request->name, $request->integer('partner_id'), $boundary);
+        $boundary = Shape::clean(array_map(fn ($corner) => [round($corner[0], 6), round($corner[1], 6)], $request->boundary));
+        $area = $admin->saveArea((string) $request->input('_key'), $id, $request->name, $request->integer('partner_id'), $boundary, $request->boolean('active', true));
 
-        return $this->done(t('areas.saved', ['name' => $request->name]), route('admin.areas'));
+        return $this->done(t($area->active && $area->delivery_cost === null ? 'areas.saved_no_cost' : 'areas.saved', ['name' => $area->name, 'partner' => $area->partner->name]), route('admin.areas'));
+    }
+
+    public function deleteArea(Request $request, int $id, AdminService $admin)
+    {
+        return $this->done(t('areas.deleted', ['name' => $admin->deleteArea($id, (string) $request->input('_key'))]), route('admin.areas'));
     }
 
     /** Orders from places no partner serves yet. */
@@ -119,7 +125,7 @@ class AdminController extends Controller
     {
         return function (string $field, mixed $value, Closure $fail) {
             $place = fn ($c) => is_array($c) && array_is_list($c) && count($c) === 2 && is_numeric($c[0]) && is_numeric($c[1]) && abs($c[0]) <= 90 && abs($c[1]) <= 180;
-            if (array_filter((array) $value, fn ($c) => ! $place($c)) || count(array_unique((array) $value, SORT_REGULAR)) < 3) {
+            if (array_filter((array) $value, fn ($c) => ! $place($c)) || count(array_unique((array) $value, SORT_REGULAR)) < 3 || Shape::area($value) < 1000) {
                 $fail(t('js.corners'));
             }
         };

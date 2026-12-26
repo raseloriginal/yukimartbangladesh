@@ -8,6 +8,7 @@ use App\Models\OrderRequest;
 use App\Models\Partner;
 use App\Models\User;
 use App\Support\Once;
+use App\Support\Shape;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -25,22 +26,57 @@ class AdminService
     }
 
     /** @param  array<int, array{float, float}>  $boundary */
-    public function saveArea(string $key, ?int $id, string $name, int $partner, array $boundary): void
+    public function saveArea(string $key, ?int $id, string $name, int $partner, array $boundary, bool $active): Area
     {
         try {
-            Once::run($key, "area.save.$id", function () use ($id, $name, $partner, $boundary) {
+            $saved = Once::run($key, "area.save.$id", function () use ($id, $name, $partner, $boundary, $active) {
+                DB::statement("SELECT pg_advisory_xact_lock(hashtext('areas'))"); // two areas saved at once must see each other
                 $area = $id ? Area::lockForUpdate()->findOrFail($id) : new Area;
-                $area->fill(['name' => $name, 'partner_id' => $partner, 'boundary' => $boundary]);
+                $area->fill(['name' => $name, 'partner_id' => $partner, 'boundary' => $boundary, 'active' => $active]);
+                if ($area->isDirty('boundary')) {
+                    $this->checkShape($boundary, $id);
+                }
                 if ($area->isDirty('partner_id')) {
                     $area->delivery_cost = null; // the new partner sets their own
                 }
                 $area->save();
+
+                return $area->id;
             });
         } catch (QueryException $e) {
             if ($e->getCode() !== '23503') {
                 throw $e;
             }
             throw new UserError(t('errors.area_in_use'), 'partner_id'); // it already has customers or orders
+        }
+
+        return Area::with('partner')->findOrFail($saved);
+    }
+
+    /** One place belongs to one area, or a customer there would get whichever comes first. */
+    private function checkShape(array $boundary, ?int $id): void
+    {
+        if (Shape::crosses($boundary)) {
+            throw new UserError(t('js.crosses'), 'boundary');
+        }
+        $over = Area::where('id', '<>', $id ?? 0)->orderBy('id')->get()->filter(fn ($other) => Shape::overlap($boundary, $other->boundary));
+        if ($over->isNotEmpty()) {
+            throw new UserError(t('js.overlaps', ['names' => $over->pluck('name')->join(', ')]), 'boundary');
+        }
+    }
+
+    /** Only an area without customers, orders or trips. Any other can be closed. */
+    public function deleteArea(int $id, string $key): string
+    {
+        try {
+            return Once::run($key, "area.delete.$id", function () use ($id) {
+                $area = Area::lockForUpdate()->findOrFail($id);
+                $area->delete();
+
+                return $area->name;
+            });
+        } catch (QueryException $e) {
+            throw $e->getCode() === '23503' ? new UserError(t('errors.area_has_history')) : $e;
         }
     }
 

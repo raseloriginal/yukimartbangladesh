@@ -129,6 +129,9 @@ return [
     // Map tiles. The attribution is required by OpenStreetMap.
     'map_tile_url' => env('MAP_TILE_URL', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
 
+    // Finds a place by name when the admin draws an area. The words typed go to this service. Empty hides the search.
+    'map_search_url' => env('MAP_SEARCH_URL', 'https://nominatim.openstreetmap.org/search'),
+
     // The Node service in realtime/. Leave the address empty to run without it.
     'realtime' => [
         'url' => env('REALTIME_URL'),                    // as the browser sees it
