@@ -51,7 +51,7 @@
                     </tr></thead>
                     <tbody>
                         @foreach ($orders as $order)
-                            <tr @class(['relative', 'bg-marigold-light' => $order->status === 'new'])>
+                            <tr data-key="row-{{ $order->id }}" data-newest="{{ $order->number }}" @class(['relative', 'bg-marigold-light' => $order->status === 'new'])>
                                 <td class="py-2!"><a href="{{ route('orders.show', $order->id) }}" class="font-bold after:absolute after:inset-0">{{ $order->name }}</a>
                                     <div class="text-[14px] whitespace-nowrap text-slate">{{ phone_label($order->phone) }}, {{ t('orders.number', ['n' => $order->number]) }}</div></td>
                                 <td>{{ $order->itemsLabel() }}</td>
@@ -72,7 +72,7 @@
             </div>
             <ul class="lg:hidden">
                 @foreach ($orders as $order)
-                    <li @class(['relative flex items-center gap-3 border-b border-line px-4 py-2.5', 'bg-marigold-light' => $order->status === 'new', 'bg-white' => $order->status !== 'new'])>
+                    <li data-key="card-{{ $order->id }}" @class(['relative flex items-center gap-3 border-b border-line px-4 py-2.5', 'bg-marigold-light' => $order->status === 'new', 'bg-white' => $order->status !== 'new'])>
                         <div class="min-w-0 flex-1">
                             <div class="flex justify-between gap-3"><a href="{{ route('orders.show', $order->id) }}" class="text-[17px] font-bold after:absolute after:inset-0">{{ $order->name }}</a><b class="text-[18px]">{{ taka($order->final_total ?? $order->total) }}</b></div>
                             <div class="text-[15px]">{{ $order->itemsLabel() }}</div>

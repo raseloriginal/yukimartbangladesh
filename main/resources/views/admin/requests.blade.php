@@ -1,7 +1,7 @@
 <x-panel :title="t('requests.title')" section="requests" :help="t('requests.help')" live>
     <main class="flex flex-col gap-4 p-4 lg:px-8 lg:py-4">
         @forelse ($requests as $request)
-            <article class="card flex flex-col gap-3 px-4 py-3.5">
+            <article data-key="request-{{ $request->id }}" data-newest="{{ $request->number }}" class="card flex flex-col gap-3 px-4 py-3.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h2>{{ t('shop.order', ['n' => $request->number]) }}</h2>
                     @if ($request->status === 'waiting')<x-chip tone="new" icon="bell">{{ t('requests.waiting') }}</x-chip>@elseif ($request->status === 'given')<x-chip tone="good" icon="check-circle">{{ t('requests.given') }}</x-chip>@else<x-status status="cancelled" />@endif

@@ -1,3 +1,4 @@
+import { refresh } from './refresh';
 import { startBar, stopBar } from './smooth';
 import { $, $$, T, uuid } from './util';
 
@@ -40,6 +41,7 @@ async function send(form, button) {
         button.textContent = T[form.dataset.busyText] ?? T.saving;
     }
     let leaving = false;
+    let go = null;
     try {
         const reply = await fetch(form.action, {
             method: 'POST',
@@ -56,7 +58,7 @@ async function send(form, button) {
                 showLogin(json.login);
             } else if (json.go) {
                 leaving = true;
-                location.assign(json.go);
+                go = json.go;
             } else {
                 form.dispatchEvent(new CustomEvent('form:saved', { detail: json }));
             }
@@ -81,7 +83,35 @@ async function send(form, button) {
             button.disabled = false;
             button.innerHTML = label;
         }
+        // Here and not after the block: the "return" above leaves the function.
+        if (go) show(form, go);
     }
+}
+
+/** After a save. The same page is brought up to date where it is; any other one is opened. */
+async function show(form, go) {
+    const to = new URL(go, location.href);
+    // On a computer a list and the chosen line are one page: /dues and /dues/5.
+    const same = to.pathname === location.pathname
+        || (matchMedia('(width >= 1024px)').matches && to.pathname.startsWith(`${location.pathname}/`) && /\/\d+$/.test(to.pathname));
+    if (same) {
+        form.dataset.busy = '1'; // no second tap on the old numbers
+        form.closest('dialog')?.close();
+        // What was sent is now what the server says, not what was typed.
+        const sent = [...form.elements].filter((el) => el.name || 'old' in el.dataset);
+        if (await refresh(to.pathname === location.pathname ? location.href : go)) {
+            sent.forEach((el) => {
+                if (el.tagName === 'SELECT') [...el.options].forEach((o) => { o.selected = o.defaultSelected; });
+                else if (el.type === 'checkbox' || el.type === 'radio') el.checked = el.defaultChecked;
+                else if (el.type !== 'file' && el.type !== 'hidden') el.value = el.defaultValue;
+            });
+            delete form.dataset.busy;
+            stopBar();
+            document.dispatchEvent(new CustomEvent('form:shown'));
+            return;
+        }
+    }
+    location.assign(go);
 }
 
 /** The password is shown once. Closing reloads the page behind it. */
@@ -110,7 +140,7 @@ function showLogin(login) {
         scrollTo(0, 0);
         return;
     }
-    dialog.addEventListener('close', () => location.reload(), { once: true });
+    dialog.addEventListener('close', async () => { if (!(await refresh())) location.reload(); }, { once: true });
     dialog.showModal();
 }
 

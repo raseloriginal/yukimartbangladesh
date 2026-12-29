@@ -101,6 +101,9 @@
         html:has(dialog[open]) { overflow: hidden; }
     }
 
+    /* Says that something changed, without moving the page. */
+    .live-note { @apply fixed top-2 left-1/2 z-[1500] -translate-x-1/2 shadow-lg; }
+
     .loading-bar { @apply fixed inset-x-0 top-0 z-[2000] h-1 origin-left bg-marigold; animation: loading 12s cubic-bezier(0.1, 0.8, 0.2, 1) both; }
 
     /* The bag's bottom bar goes away together with its button. */

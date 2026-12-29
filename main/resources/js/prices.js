@@ -73,6 +73,9 @@ if (form) {
     supplier.addEventListener('change', filter);
     addEventListener('beforeunload', (e) => { if (!form.dataset.saved && mark()) e.preventDefault(); });
 
+    // Saved, and the page was brought up to date where it is.
+    document.addEventListener('form:shown', () => { mark(); filter(); });
+
     mark();
     filter();
 }

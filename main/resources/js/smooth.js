@@ -1,6 +1,7 @@
 // A tap always gets an answer: buttons press in, and a thin bar at the top shows that something is on its way.
 const bar = Object.assign(document.createElement('div'), { className: 'loading-bar', hidden: true });
 bar.setAttribute('aria-hidden', 'true');
+bar.dataset.keep = '';
 document.body.append(bar);
 
 let wait = null;
