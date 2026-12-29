@@ -8,7 +8,7 @@
         'done' => ['', 'M13 21L20 28 32 14'],
     ];
 @endphp
-<div data-trip-map="{{ $kind }}" data-points="{{ json_encode($points) }}" data-tiles="{{ config('app.map_tile_url') }}" class="relative">
+<div data-trip-map="{{ $kind }}" data-points="{{ json_encode($points) }}" data-key="{{ config('app.google_maps_key') }}" class="relative">
     <div data-canvas role="application" aria-label="{{ t('map.label') }}" {{ $attributes->class('z-0 w-full bg-[#e2eae7]') }}></div>
     @foreach ($shapes as $name => [$shape, $mark])<template data-shape="{{ $name }}" data-d="{{ $shape }}" data-mark="{{ $mark }}"></template>@endforeach
     <template data-me><span class="flex flex-col items-center"><svg width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#1F5FBF" stroke="#fff" stroke-width="3"/><path d="M22 11L30 31 22 26 14 31Z" fill="#fff"/></svg><b class="rounded bg-white px-2 text-[14px]">{{ t('js.you') }}</b></span></template>

@@ -21,17 +21,10 @@
             </defs>
         </svg>
         <main class="grid flex-1 content-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-5 lg:px-8 lg:py-4">
-            <div data-draw="{{ $shapes->toJson() }}" data-tiles="{{ config('app.map_tile_url') }}" data-center="[24.3745,88.6042]" role="application" aria-label="{{ t('map.label') }}"
+            <div data-draw="{{ $shapes->toJson() }}" data-key="{{ config('app.google_maps_key') }}" data-center="[24.3745,88.6042]" role="application" aria-label="{{ t('map.label') }}"
                 class="z-0 h-[52dvh] cursor-crosshair scroll-mt-2 border-y border-line bg-[#e2eae7] lg:h-[calc(100dvh-130px)] lg:rounded-box lg:border"></div>
             <div class="flex flex-col gap-6 px-4 pb-4 lg:card lg:p-5">
                 <div class="flex flex-col gap-2.5">
-                    @if (config('app.map_search_url'))
-                        <form data-find-place="{{ config('app.map_search_url') }}" role="search" class="flex items-end gap-2">
-                            <label class="flex min-w-0 flex-1 flex-col gap-1"><span class="label">{{ t('areas.find') }}</span><input name="place" type="search" maxlength="100" autocomplete="off" placeholder="{{ t('areas.find_example') }}" class="input"></label>
-                            <button class="btn btn-icon" aria-label="{{ t('search') }}"><x-icon name="search" /></button>
-                        </form>
-                    @endif
-                    <ul data-found class="empty:hidden"></ul>
                     <p data-find-note role="status" class="font-semibold empty:hidden"></p>
                     <button type="button" data-here class="btn btn-2"><x-icon name="locate" />{{ t('areas.here') }}</button>
                     <button type="button" data-check data-label="{{ t('areas.check') }}" aria-pressed="false" class="btn btn-2"><x-icon name="eye" /><span>{{ t('areas.check') }}</span></button>

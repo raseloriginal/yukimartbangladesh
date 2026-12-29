@@ -19,7 +19,7 @@
                 <x-field name="slot" :label="t('dispatch.slot')" data-auto-submit>@foreach ($slots as $s)<option value="{{ $s->id }}" @selected($s->id === $slot->id)>{{ $s->label() }}</option>@endforeach</x-field>
             </form>
             <div class="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">
-                <div data-areas="{{ json_encode($shapes) }}" data-tiles="{{ config('app.map_tile_url') }}" role="application" aria-label="{{ t('map.label') }}" class="-mx-4 h-[260px] bg-[#e2eae7] lg:mx-0 lg:h-[620px] lg:rounded-box lg:border lg:border-line z-0"></div>
+                <div data-areas="{{ json_encode($shapes) }}" data-key="{{ config('app.google_maps_key') }}" role="application" aria-label="{{ t('map.label') }}" class="-mx-4 h-[260px] bg-[#e2eae7] lg:mx-0 lg:h-[620px] lg:rounded-box lg:border lg:border-line z-0"></div>
                 <section class="flex flex-col gap-4 self-start lg:rounded-box lg:border lg:border-line lg:bg-white lg:p-4">
                     <h2 class="text-[20px]">{{ $chosen->pluck('name')->join(', ') }}</h2>
                     @if ($areas->count() > 1)

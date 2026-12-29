@@ -104,7 +104,7 @@ if (box) {
     show();
     locate();
 
-    leaflet($('[data-canvas]', box), box.dataset.tiles).then(([L, map]) => {
+    leaflet($('[data-canvas]', box), box.dataset.key).then(([L, map]) => {
         const shapes = Object.fromEntries($$('[data-shape]', box).map((t) => [t.dataset.shape, t.dataset]));
         const markers = new Map();
         let mine = null;
@@ -159,7 +159,7 @@ if (box) {
 
 /** P4: tap areas to put them in one trip. The chosen ones are filled, the others have a dashed line. */
 if (areas) {
-    leaflet(areas, areas.dataset.tiles).then(([L, map]) => {
+    leaflet(areas, areas.dataset.key).then(([L, map]) => {
         L.control.zoom({ position: 'bottomright' }).addTo(map);
         const bounds = L.latLngBounds();
         JSON.parse(areas.dataset.areas).forEach((area) => {

@@ -126,11 +126,9 @@ return [
     // Password for the sample logins (sample data only).
     'seed_password' => env('SEED_PASSWORD'),
 
-    // Map tiles. The attribution is required by OpenStreetMap.
-    'map_tile_url' => env('MAP_TILE_URL', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
-
-    // Finds a place by name when the admin draws an area. The words typed go to this service. Empty hides the search.
-    'map_search_url' => env('MAP_SEARCH_URL', 'https://nominatim.openstreetmap.org/search'),
+    // The maps are Leaflet with Google's map tiles (Map Tiles API). The browser sees this key, so limit it
+    // in Google Cloud to this website's address. Empty: pins and areas show without a map under them.
+    'google_maps_key' => env('GOOGLE_MAPS_KEY'),
 
     // The Node service in realtime/. Leave the address empty to run without it.
     'realtime' => [

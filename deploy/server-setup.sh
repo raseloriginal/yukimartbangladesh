@@ -113,7 +113,8 @@ DB_PASSWORD=$DB_PASSWORD
 DB_OWNER_USERNAME=yukimart_owner
 DB_OWNER_PASSWORD=$DB_OWNER_PASSWORD
 
-MAP_TILE_URL=https://tile.openstreetmap.org/{z}/{x}/{y}.png
+# Fill in by hand (see main/.env.example), then deploy again.
+GOOGLE_MAPS_KEY=
 
 REALTIME_URL=https://$DOMAIN/realtime
 REALTIME_INTERNAL_URL=http://127.0.0.1:$RT_PORT

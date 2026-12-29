@@ -1,14 +1,12 @@
+import { leaflet } from './leaflet';
 import { $, $$, T } from './util';
 
 const maps = $$('[data-map]');
 
 if (maps.length) {
-    const [{ default: L }] = await Promise.all([import('leaflet'), import('leaflet/dist/leaflet.css')]);
-
-    maps.forEach((box) => {
+    for (const box of maps) {
+        const [L, map] = await leaflet($('[data-canvas]', box), box.dataset.key, { zoomControl: true });
         const pin = L.divIcon({ className: '', html: $('template', box).innerHTML, iconSize: [44, 52], iconAnchor: [22, 50] });
-        const map = L.map($('[data-canvas]', box), { scrollWheelZoom: false });
-        L.tileLayer(box.dataset.tiles, { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
         let marker = null;
 
         const picking = box.hasAttribute('data-pick');
@@ -48,5 +46,5 @@ if (maps.length) {
         } else {
             show(Number(box.dataset.lat), Number(box.dataset.lng));
         }
-    });
+    }
 }

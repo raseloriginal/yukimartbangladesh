@@ -1,7 +1,6 @@
 import { showError } from './forms';
 import { circle, clean, crosses, metres, overlap } from './geometry';
 import { el, leaflet } from './leaflet';
-import { startBar, stopBar } from './smooth';
 import { $, $$, T, inside, text } from './util';
 
 // A3: the admin taps the corners of an area on the map. Corners can be dragged, added between two others, and deleted.
@@ -91,7 +90,7 @@ if (box) {
         if (target.closest('[data-new-area]')) open(null);
     });
 
-    leaflet(box, box.dataset.tiles, { zoomControl: true, doubleClickZoom: false }).then(([L, map]) => {
+    leaflet(box, box.dataset.key, { zoomControl: true, doubleClickZoom: false }).then(([L, map]) => {
         const label = (name, note, colors) => {
             const root = el('span', `absolute flex w-max max-w-[150px] -translate-x-1/2 -translate-y-1/2 flex-col rounded px-2 py-0.5 text-center text-[14px] leading-snug ${colors}`);
             root.append(el('b', 'truncate', name), el('span', 'truncate text-[12px]', note));
@@ -240,43 +239,6 @@ if (box) {
                 me = fixed(at, label(T.you, '', 'bg-ink text-white'));
                 go(at);
             }, failed, { enableHighAccuracy: true, timeout: 15000 });
-        });
-
-        // The search service belongs to OpenStreetMap: it allows one search per press, never one per letter.
-        const find = $('[data-find-place]');
-        const list = $('[data-found]');
-        find?.addEventListener('submit', async (event) => {
-            event.preventDefault();
-            const words = find.elements.place.value.trim();
-            const button = $('button', find);
-            if (!words || button.disabled) return;
-            button.disabled = true;
-            note.textContent = '';
-            list.replaceChildren();
-            startBar();
-            try {
-                const query = new URLSearchParams({ q: words, format: 'jsonv2', limit: 5, countrycodes: 'bd', 'accept-language': 'bn', viewbox: map.getBounds().pad(2).toBBoxString() });
-                const reply = await fetch(`${find.dataset.findPlace}?${query}`);
-                if (!reply.ok) throw new Error(reply.status);
-                const places = await reply.json();
-                if (!places.length) note.textContent = T.find_none;
-                list.replaceChildren(...places.map((place) => {
-                    const row = el('li', 'border-t border-line');
-                    const choose = el('button', 'min-h-11 w-full py-2 text-left text-pond', place.display_name);
-                    choose.type = 'button';
-                    choose.addEventListener('click', () => {
-                        list.replaceChildren();
-                        go([Number(place.lat), Number(place.lon)]);
-                    });
-                    row.append(choose);
-                    return row;
-                }));
-            } catch {
-                note.textContent = T.load_failed;
-            } finally {
-                button.disabled = false;
-                stopBar();
-            }
         });
 
         const all = saved.flatMap((a) => a.boundary);
