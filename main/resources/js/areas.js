@@ -90,7 +90,7 @@ if (box) {
         if (target.closest('[data-new-area]')) open(null);
     });
 
-    leaflet(box, box.dataset.key, { zoomControl: true, doubleClickZoom: false }).then(([L, map]) => {
+    leaflet(box, box.dataset.tiles, { zoomControl: true, doubleClickZoom: false }).then(([L, map]) => {
         const label = (name, note, colors) => {
             const root = el('span', `absolute flex w-max max-w-[150px] -translate-x-1/2 -translate-y-1/2 flex-col rounded px-2 py-0.5 text-center text-[14px] leading-snug ${colors}`);
             root.append(el('b', 'truncate', name), el('span', 'truncate text-[12px]', note));

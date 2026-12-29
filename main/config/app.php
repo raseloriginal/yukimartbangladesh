@@ -126,9 +126,8 @@ return [
     // Password for the sample logins (sample data only).
     'seed_password' => env('SEED_PASSWORD'),
 
-    // The maps are Leaflet with Google's map tiles (Map Tiles API). The browser sees this key, so limit it
-    // in Google Cloud to this website's address. Empty: pins and areas show without a map under them.
-    'google_maps_key' => env('GOOGLE_MAPS_KEY'),
+    // Map tiles under the drawing. Google's roadmap, Bengali labels. Empty: pins and areas on a plain background.
+    'map_tile_url' => env('MAP_TILE_URL', 'https://mt{s}.google.com/vt/lyrs=m&hl=bn&x={x}&y={y}&z={z}'),
 
     // The Node service in realtime/. Leave the address empty to run without it.
     'realtime' => [

@@ -75,7 +75,7 @@ First-time setup is in `README.md`.
 - **Suppliers** only read: their own ledger rows and cost prices. Product names come from `app.supplier_goods()`, because `products` holds the selling price. They also read the note of a payment.
 - **The admin** reaches only products, who sells what, partners, partner logins, areas and `requests`, never a partner's business data or cost prices. An area with customers or orders cannot move to another partner. A moved area loses its delivery cost.
 - Two areas never share ground and a boundary never crosses itself: `AdminService::checkShape` refuses it when a boundary changes. Corners near a neighbour snap to its line. A closed area (`areas.active`) is off the website only; phone orders go on. Only an area nobody has used can be deleted.
-- Maps are Leaflet with Google Map Tiles only (`resources/js/leaflet.js`, `GOOGLE_MAPS_KEY`). No OpenStreetMap, no place search.
+- Maps are Leaflet with Google's map tiles (`resources/js/leaflet.js`, `MAP_TILE_URL`, default Google roadmap). No OpenStreetMap, no place search.
 - The service worker keeps only scripts, fonts and pictures. Never let it keep a page: pages hold names and amounts.
 - A trip takes one or more areas of one day and slot (`area_ids`). `trips.area_id` is only the first; show `trips.area_names`, and an order's own area for each stop.
 - Links are fetched when a finger touches them (speculation rules in `base.blade.php`), so a GET must never change anything. `DropPrefetched` throws fetched pages away after every save.

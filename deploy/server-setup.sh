@@ -113,8 +113,7 @@ DB_PASSWORD=$DB_PASSWORD
 DB_OWNER_USERNAME=yukimart_owner
 DB_OWNER_PASSWORD=$DB_OWNER_PASSWORD
 
-# Fill in by hand (see main/.env.example), then deploy again.
-GOOGLE_MAPS_KEY=
+MAP_TILE_URL=https://mt{s}.google.com/vt/lyrs=m&hl=bn&x={x}&y={y}&z={z}
 
 REALTIME_URL=https://$DOMAIN/realtime
 REALTIME_INTERNAL_URL=http://127.0.0.1:$RT_PORT

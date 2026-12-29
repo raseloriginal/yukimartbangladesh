@@ -5,7 +5,7 @@ const maps = $$('[data-map]');
 
 if (maps.length) {
     for (const box of maps) {
-        const [L, map] = await leaflet($('[data-canvas]', box), box.dataset.key, { zoomControl: true });
+        const [L, map] = await leaflet($('[data-canvas]', box), box.dataset.tiles, { zoomControl: true });
         const pin = L.divIcon({ className: '', html: $('template', box).innerHTML, iconSize: [44, 52], iconAnchor: [22, 50] });
         let marker = null;
 
