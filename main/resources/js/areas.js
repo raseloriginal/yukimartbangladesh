@@ -14,9 +14,10 @@ if (box) {
     let past = []; // the shape before every change, for undo
     let picked = null;
     let editing = null;
-    let mode = null; // null: looking. 'draw': corner by corner. 'rect': two opposite corners. 'center': placing the center.
-    let hub = JSON.parse(box.dataset.hub); // every area's distance is measured from here
+    let mode = null; // null: looking. 'draw': corner by corner. 'rect': two opposite corners.
     let anchor = null; // the first corner of a rectangle
+    let center = null; // where this area's delivery man collects the goods
+    let placing = false; // the next tap puts the center there
     let draw = () => {};
     let look = () => {};
 
@@ -29,6 +30,7 @@ if (box) {
     };
     /** Tells at once what is wrong with the shape, and how big it is. */
     const tell = (hit) => {
+        $('[data-center-outside]').hidden = !(center && corners.length > 2 && !inside(corners, ...center));
         const message = wrong(hit);
         for (const el of [problem, $('[data-problem]')]) {
             $('[data-message]', el).textContent = message;
@@ -41,7 +43,9 @@ if (box) {
         $('[data-undo]').disabled = !past.length;
         $('[data-drop]').disabled = picked === null;
         $('[data-clear]').disabled = !corners.length;
-        $('[data-done]').disabled = corners.length < 3;
+        $('[data-done]').disabled = corners.length < 3 || !center;
+        $('[data-center-word]').textContent = center ? T.center_move : T.center_put;
+        hint();
         draw();
         tell();
     };
@@ -57,6 +61,7 @@ if (box) {
             return;
         }
         event.detail.set('boundary', JSON.stringify(corners));
+        if (center) event.detail.set('center', JSON.stringify(center));
     });
     $('[data-undo]').addEventListener('click', () => {
         corners = past.pop();
@@ -78,6 +83,12 @@ if (box) {
         changed();
     });
 
+    $('[data-move-center]').addEventListener('click', () => {
+        placing = true;
+        hint();
+        box.scrollIntoView({ block: 'start' });
+    });
+
     /** Puts a saved area into the form, or empties it for a new one. */
     const fill = (area) => {
         form.reset();
@@ -95,7 +106,8 @@ if (box) {
         $$('#area-save-title [data-only]').forEach((e) => { e.hidden = e.dataset.only !== (area ? 'edit' : 'add'); });
     };
     const hint = () => {
-        $('[data-hint]').textContent = mode !== 'rect' ? T.tap_corners : anchor ? T.rect_second : T.rect_first;
+        if (!mode) return;
+        $('[data-hint]').textContent = placing ? T.center_tap : !center && corners.length > 2 ? T.center_needed : mode !== 'rect' ? T.tap_corners : anchor ? T.rect_second : T.rect_first;
     };
     /** Starts a new drawing, or changes a saved area. Null as the tool goes back to looking. */
     const start = (tool, area = null) => {
@@ -105,10 +117,11 @@ if (box) {
         past = [];
         picked = null;
         anchor = null;
+        center = area?.center ? [...area.center] : null;
+        placing = Boolean(tool) && !area; // a new area starts with its center
         fill(area);
         $('[data-idle]').hidden = mode !== null;
-        $('[data-tools]').hidden = mode === null || mode === 'center';
-        $('[data-center-tools]').hidden = mode !== 'center';
+        $('[data-tools]').hidden = mode === null;
         hint();
         changed();
         if (area) look(corners);
@@ -117,16 +130,9 @@ if (box) {
     $('[data-draw-new]').addEventListener('click', () => start('draw'));
     $('[data-draw-rect]').addEventListener('click', () => start('rect'));
     $('[data-cancel]').addEventListener('click', () => start(null));
-    const centerForm = $('[data-center-tools]');
-    let putCenter = () => {};
-    $('[data-set-center]').addEventListener('click', () => start('center'));
-    $('[data-center-cancel]').addEventListener('click', () => {
-        putCenter(hub);
-        start(null);
-    });
     $('[data-done]').addEventListener('click', () => {
         const same = editing && JSON.stringify(corners) === JSON.stringify(editing.boundary);
-        if (!same && wrong()) return;
+        if (!center || (!same && wrong())) return;
         $('#area-save').showModal();
     });
     document.addEventListener('click', ({ target }) => {
@@ -135,34 +141,25 @@ if (box) {
     });
 
     leaflet(box, box.dataset.tiles, { zoomControl: true, doubleClickZoom: false }).then(([L, map]) => {
-        // A view first: lines added to a map without one have nowhere to be drawn.
-        map.setView(hub ?? JSON.parse(box.dataset.center), 14);
-        const label = (name, note, colors, extra = '') => {
-            const root = el('span', `absolute flex w-max max-w-[150px] -translate-x-1/2 -translate-y-1/2 flex-col rounded px-2 py-0.5 text-center text-[14px] leading-snug ${colors}`);
+        // "below" leaves the middle of the shape free for the center's point.
+        const label = (name, note, colors, extra = '', below = false) => {
+            const root = el('span', `absolute flex w-max max-w-[150px] -translate-x-1/2 ${below ? 'translate-y-[14px]' : '-translate-y-1/2'} flex-col rounded px-2 py-0.5 text-center text-[14px] leading-snug ${colors}`);
             root.append(el('b', 'truncate', name), el('span', 'truncate text-[12px]', note));
             if (extra) root.append(el('b', 'text-[12px] whitespace-nowrap', extra));
             return L.divIcon({ className: '', html: root, iconSize: [0, 0] });
         };
-        const middle = (boundary) => L.latLngBounds(boundary).getCenter();
-        /** Straight-line distance from the center, in words. Empty while there is no center. */
-        const far = (boundary) => (hub ? text('from_center', { distance: text('short_km', { n: (map.distance(hub, middle(boundary)) / 1000).toFixed(1) }) }) : '');
-        /** The same, short enough for a name plate on the map. */
-        const near = (boundary) => (hub ? text('short_km', { n: (map.distance(hub, middle(boundary)) / 1000).toFixed(1) }) : '');
-        let hubPin = null;
-        const spokes = L.layerGroup().addTo(map);
-        putCenter = (at) => {
-            hubPin?.remove();
-            hubPin = null;
-            if (!at) return;
-            hubPin = L.marker(at, { icon: label(T.center, '', 'border-2 border-white bg-ink text-white'), interactive: false, keyboard: false, zIndexOffset: 500 }).addTo(map);
-        };
-        putCenter(hub);
+        /** The farthest corner from the center: how far the delivery man may have to go. */
+        const farthest = (corners, at) => corners.reduce((best, corner) => (map.distance(at, corner) > map.distance(at, best) ? corner : best));
+        const km = (corners, at) => text('short_km', { n: (map.distance(at, farthest(corners, at)) / 1000).toFixed(1) });
+        const far = (area) => (area.center ? text('farthest', { distance: km(area.boundary, area.center) }) : '');
+        /** A small dot where a saved area's goods are collected. */
+        const heart = (area) => L.marker(area.center, { icon: L.divIcon({ className: '', html: '<span class="block size-4 rounded-full border-2 border-white bg-ink"></span>', iconSize: [16, 16] }), title: text('center_of', { name: area.name }), interactive: false, keyboard: false, zIndexOffset: 1000 }); // over the name plate
         const fixed = (at, icon) => L.marker(at, { icon, interactive: false, keyboard: false }).addTo(map);
         /** What can be done with a saved area, on the map where it is. */
         const offer = (area, at) => {
             const card = el('div', 'flex min-w-[170px] flex-col gap-2');
             card.append(el('b', 'text-[17px]', area.name), el('span', 'text-slate', area.active ? area.partner : T.area_closed));
-            if (hub) card.append(el('span', 'font-semibold', far(area.boundary)));
+            if (area.center) card.append(el('span', 'font-semibold', far(area)));
             const change = el('button', 'btn btn-small', T.area_change);
             change.type = 'button';
             change.addEventListener('click', () => {
@@ -186,14 +183,13 @@ if (box) {
         };
         const layers = new Map(saved.map((area) => {
             const line = L.polygon(area.boundary, { color: area.color, weight: 3, dashArray: area.active ? null : '3 7', fillColor: `url(#area-${area.pattern})`, fillOpacity: area.active ? 1 : 0.4 }).addTo(map);
-            const name = L.marker(middle(area.boundary), { icon: label(area.name, area.active ? area.partner : T.area_closed, 'border-2 border-ink bg-white', near(area.boundary)), title: area.name }).addTo(map);
-            if (hub) L.polyline([hub, middle(area.boundary)], { color: '#14232A', weight: 1.5, dashArray: '2 6', interactive: false }).addTo(spokes);
+            const name = L.marker(L.latLngBounds(area.boundary).getCenter(), { icon: label(area.name, area.active ? area.partner : T.area_closed, 'border-2 border-ink bg-white', area.center ? km(area.boundary, area.center) : '', Boolean(area.center)), title: area.name }).addTo(map);
             const span = $(`[data-far="${area.id}"]`);
-            if (span) span.textContent = far(area.boundary);
+            if (span) span.textContent = far(area);
             name.on('click', () => tapped(area, name.getLatLng()));
             // The line's tap goes on to the map by itself: there it becomes a corner or the pin.
             line.on('click', ({ latlng }) => { if (!mode && check.getAttribute('aria-pressed') !== 'true') offer(area, latlng); });
-            return [area, [line, name]];
+            return [area, [line, name, ...(area.center ? [heart(area).addTo(map)] : [])]];
         }));
 
         /** A corner close to another area sits exactly on its corner or line, so no gap stays between them. */
@@ -222,8 +218,16 @@ if (box) {
         const dot = icon('m-3 size-5 border-4 border-blue bg-white');
         const chosen = icon('m-2.5 size-6 border-4 border-ink bg-marigold');
         const between = icon('m-4 size-3 border-2 border-blue bg-blue-light');
+        // The center's word stands above its point, clear of the name plate in the middle of the shape.
+        const heartPin = () => {
+            const root = el('span', 'absolute flex w-max -translate-x-1/2 -translate-y-[calc(100%-8px)] flex-col items-center gap-0.5');
+            root.append(el('b', 'rounded border-2 border-white bg-ink px-2 text-[13px] text-white', T.center), el('span', 'block size-4 rounded-full border-2 border-white bg-ink'));
+            return L.divIcon({ className: '', html: root, iconSize: [0, 0] });
+        };
         let dots = [];
         let mine = null;
+        let hubPin = null;
+        let reach = null; // a dashed line from the center to the farthest corner
         let quiet = 0; // letting go of a corner is not a tap on the map
         const redraw = () => {
             const hit = over();
@@ -231,7 +235,10 @@ if (box) {
             shape.setLatLngs(corners).setStyle({ color: bad ? '#B92D1B' : '#1F5FBF' });
             layers.forEach(([line], area) => line.setStyle({ color: hit.includes(area) ? '#B92D1B' : area.color, weight: hit.includes(area) ? 5 : 3 }));
             mine?.remove();
-            mine = corners.length > 2 ? fixed(shape.getBounds().getCenter(), label(editing?.name ?? T.new_area, text('n_corners', { n: corners.length }), bad ? 'bg-red text-white' : 'bg-blue text-white', near(corners))) : null;
+            mine = corners.length > 2 ? fixed(shape.getBounds().getCenter(), label(editing?.name ?? T.new_area, text('n_corners', { n: corners.length }), bad ? 'bg-red text-white' : 'bg-blue text-white', center ? km(corners, center) : '', Boolean(center))) : null;
+            reach?.remove();
+            reach = center && corners.length > 2 ? L.polyline([center, farthest(corners, center)], { color: '#14232A', weight: 2, dashArray: '2 6', interactive: false }).addTo(map) : null;
+            if (center && corners.length > 2) $('[data-size]').textContent += `, ${text('farthest', { distance: km(corners, center) })}`;
         };
         /** Moves corner i with the finger. start() runs first, and can add that corner. */
         const drags = (marker, i, start = () => {}) => marker.on('dragstart', () => {
@@ -250,6 +257,14 @@ if (box) {
         draw = () => {
             layers.forEach((parts, area) => parts.forEach((part) => { area === editing ? part.remove() : part.addTo(map); }));
             dots.forEach((d) => d.remove());
+            hubPin?.remove();
+            // The center can be dragged, like a corner.
+            hubPin = center ? L.marker(center, { icon: heartPin(), draggable: true, title: T.center, zIndexOffset: 500 }).addTo(map) : null;
+            hubPin?.on('dragend', () => {
+                quiet = Date.now() + 100;
+                center = [hubPin.getLatLng().lat, hubPin.getLatLng().lng];
+                setTimeout(changed);
+            });
             dots = corners.map((corner, i) => drags(L.marker(corner, { icon: i === picked ? chosen : dot, draggable: true, title: text('corner', { n: i + 1 }) }).addTo(map), i).on('click', () => {
                 if (Date.now() < quiet) return;
                 picked = i === picked ? null : i;
@@ -298,12 +313,10 @@ if (box) {
             if (Date.now() < quiet) return;
             if (check.getAttribute('aria-pressed') === 'true') return dropPin(latlng);
             if (!mode) return;
-            if (mode === 'center') {
-                putCenter(latlng);
-                centerForm.elements.lat.value = latlng.lat;
-                centerForm.elements.lng.value = latlng.lng;
-                $('[data-center-save]').disabled = false;
-                return;
+            if (placing) {
+                center = [latlng.lat, latlng.lng];
+                placing = false;
+                return changed();
             }
             if (mode === 'rect') {
                 const at = snap(latlng);
@@ -328,8 +341,11 @@ if (box) {
 
         // A circle around the middle of the map, to start from.
         $$('[data-circle]').forEach((button) => button.addEventListener('click', () => {
-            const { lat, lng } = map.getCenter();
             if (!mode) start('draw');
+            // Around this area's center; without one, the middle of the map becomes it.
+            center ??= [map.getCenter().lat, map.getCenter().lng];
+            placing = false;
+            const [lat, lng] = center;
             mode = 'draw';
             anchor = null;
             hint();
@@ -362,8 +378,9 @@ if (box) {
             }, failed, { enableHighAccuracy: true, timeout: 15000 });
         });
 
-        const all = saved.flatMap((a) => a.boundary).concat(hub ? [hub] : []);
+        const all = saved.flatMap((a) => a.boundary);
         if (all.length) look(all);
+        else map.setView(JSON.parse(box.dataset.center), 14);
         start(null);
     });
 }

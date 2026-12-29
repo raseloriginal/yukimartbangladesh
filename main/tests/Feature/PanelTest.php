@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -314,15 +316,20 @@ class PanelTest extends TestCase
         $this->save($one->owner, "/partner/products/$one->rice", ['selling_price' => '71'])->assertOk()->assertHeader('Clear-Site-Data', '"prefetchCache"');
     }
 
-    public function test_only_the_admin_sets_the_center_that_areas_are_measured_from(): void
+    public function test_the_admin_sets_the_center_of_an_area_and_its_partner_cannot_move_it(): void
     {
         $one = $this->shop();
-        $this->save($one->owner, '/admin/map-center', ['lat' => '24.37', 'lng' => '88.60'])->assertForbidden();
         $admin = $this->admin();
-        $this->save($admin, '/admin/map-center', ['lat' => '95', 'lng' => '88.6'])->assertJsonValidationErrorFor('lat');
-        $this->save($admin, '/admin/map-center', ['lat' => '24.37', 'lng' => '88.60'])->assertOk();
-        $this->save($admin, '/admin/map-center', ['lat' => '24.38', 'lng' => '88.61'])->assertOk(); // moved, still one
-        $this->assertSame([24.38, 88.61], array_map(floatval(...), array_values((array) $this->owner()->table('map_center')->sole(['lat', 'lng']))));
-        $this->actingAs($admin)->get('/admin/areas')->assertSee('[24.38,88.61]', false);
+        $area = $this->owner()->table('areas')->find($one->area);
+        $form = ['name' => $area->name, 'partner_id' => $one->partner, 'boundary' => '[[24.36,88.59],[24.36,88.61],[24.38,88.61],[24.38,88.59]]'];
+        $this->owner()->table('areas')->where('id', '<>', $one->area)->delete(); // the sample areas are single points
+        $this->save($admin, "/admin/areas/$one->area", $form + ['center' => '[95,88.6]'])->assertJsonValidationErrorFor('center');
+        $this->save($admin, "/admin/areas/$one->area", $form + ['center' => '[24.37,88.6]'])->assertOk();
+        $this->assertSame(24.37, (float) $this->owner()->table('areas')->where('id', $one->area)->value('center_lat'));
+        $this->actingAs($admin)->get('/admin/areas')->assertSee('24.37');
+
+        $this->asDb($one->owner);
+        $this->expectException(QueryException::class);
+        DB::table('areas')->where('id', $one->area)->update(['center_lat' => 1]);
     }
 }

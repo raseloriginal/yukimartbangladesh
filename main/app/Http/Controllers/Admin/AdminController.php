@@ -15,7 +15,6 @@ use App\Support\Input;
 use App\Support\Shape;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 /** Super Admin: adds partners, draws areas and gives them to partners, and passes on orders nobody serves yet. */
 class AdminController extends Controller
@@ -69,28 +68,21 @@ class AdminController extends Controller
         return view('admin.areas', [
             'partners' => Partner::with('areas')->orderBy('id')->get(),
             'for' => $request->integer('partner'),
-            'center' => DB::table('map_center')->first(['lat', 'lng']),
         ]);
-    }
-
-    public function saveCenter(Request $request, AdminService $admin)
-    {
-        $this->check($request, ['lat' => ['required', 'numeric', 'between:-90,90'], 'lng' => ['required', 'numeric', 'between:-180,180']]);
-        $admin->setCenter((string) $request->input('_key'), round($request->float('lat'), 6), round($request->float('lng'), 6));
-
-        return $this->done(t('areas.center_saved'), route('admin.areas'));
     }
 
     public function saveArea(Request $request, AdminService $admin, ?int $id = null)
     {
-        $request->merge(['boundary' => json_decode((string) $request->boundary, true)]);
+        $request->merge(['boundary' => json_decode((string) $request->boundary, true), 'center' => json_decode((string) $request->center, true)]);
         $this->check($request, [
             'name' => ['required', 'string', 'max:60'],
             'partner_id' => ['required', 'integer', 'exists:partners,id'],
             'boundary' => ['required', 'array', 'list', 'max:100', $this->shapeRule()],
+            'center' => ['nullable', 'array', $this->placeRule()],
         ]);
         $boundary = Shape::clean(array_map(fn ($corner) => [round($corner[0], 6), round($corner[1], 6)], $request->boundary));
-        $area = $admin->saveArea((string) $request->input('_key'), $id, $request->name, $request->integer('partner_id'), $boundary, $request->boolean('active', true));
+        $center = $request->center ? array_map(fn ($n) => round((float) $n, 6), $request->center) : null;
+        $area = $admin->saveArea((string) $request->input('_key'), $id, $request->name, $request->integer('partner_id'), $boundary, $request->boolean('active', true), $center);
 
         return $this->done(t($area->active && $area->delivery_cost === null ? 'areas.saved_no_cost' : 'areas.saved', ['name' => $area->name, 'partner' => $area->partner->name]), route('admin.areas'));
     }
@@ -130,12 +122,26 @@ class AdminController extends Controller
         return ['name' => ['required', 'string', 'max:100'], 'owner_name' => ['required', 'string', 'max:100']];
     }
 
+    /** A place on the map: [lat, lng]. */
+    private function placeRule(): Closure
+    {
+        return function (string $field, mixed $value, Closure $fail) {
+            if (! $this->isPlace($value)) {
+                $fail(t('js.center_needed'));
+            }
+        };
+    }
+
+    private function isPlace(mixed $c): bool
+    {
+        return is_array($c) && array_is_list($c) && count($c) === 2 && is_numeric($c[0]) && is_numeric($c[1]) && abs($c[0]) <= 90 && abs($c[1]) <= 180;
+    }
+
     /** At least three different corners, each a place on the map. */
     private function shapeRule(): Closure
     {
         return function (string $field, mixed $value, Closure $fail) {
-            $place = fn ($c) => is_array($c) && array_is_list($c) && count($c) === 2 && is_numeric($c[0]) && is_numeric($c[1]) && abs($c[0]) <= 90 && abs($c[1]) <= 180;
-            if (array_filter((array) $value, fn ($c) => ! $place($c)) || count(array_unique((array) $value, SORT_REGULAR)) < 3 || Shape::area($value) < 1000) {
+            if (array_filter((array) $value, fn ($c) => ! $this->isPlace($c)) || count(array_unique((array) $value, SORT_REGULAR)) < 3 || Shape::area($value) < 1000) {
                 $fail(t('js.corners'));
             }
         };

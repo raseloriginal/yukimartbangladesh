@@ -26,13 +26,16 @@ class AdminService
     }
 
     /** @param  array<int, array{float, float}>  $boundary */
-    public function saveArea(string $key, ?int $id, string $name, int $partner, array $boundary, bool $active): Area
+    public function saveArea(string $key, ?int $id, string $name, int $partner, array $boundary, bool $active, ?array $center = null): Area
     {
         try {
-            $saved = Once::run($key, "area.save.$id", function () use ($id, $name, $partner, $boundary, $active) {
+            $saved = Once::run($key, "area.save.$id", function () use ($id, $name, $partner, $boundary, $active, $center) {
                 DB::statement("SELECT pg_advisory_xact_lock(hashtext('areas'))"); // two areas saved at once must see each other
                 $area = $id ? Area::lockForUpdate()->findOrFail($id) : new Area;
                 $area->fill(['name' => $name, 'partner_id' => $partner, 'boundary' => $boundary, 'active' => $active]);
+                if ($center) {
+                    [$area->center_lat, $area->center_lng] = $center;
+                }
                 if ($area->isDirty('boundary')) {
                     $this->checkShape($boundary, $id);
                 }
@@ -63,12 +66,6 @@ class AdminService
         if ($over->isNotEmpty()) {
             throw new UserError(t('js.overlaps', ['names' => $over->pluck('name')->join(', ')]), 'boundary');
         }
-    }
-
-    /** The point every area's distance is measured from. */
-    public function setCenter(string $key, float $lat, float $lng): void
-    {
-        Once::run($key, 'area.center', fn () => DB::table('map_center')->upsert(['one' => true, 'lat' => $lat, 'lng' => $lng], ['one']));
     }
 
     /** Only an area without customers, orders or trips. Any other can be closed. */
