@@ -3,7 +3,8 @@ import { circle, clean, crosses, metres, overlap } from './geometry';
 import { el, leaflet } from './leaflet';
 import { $, $$, T, inside, text } from './util';
 
-// A3: the admin taps the corners of an area on the map. Corners can be dragged, added between two others, and deleted.
+// A3: the admin picks a tool, draws on the map, then names the area. A tap on a saved area offers to change or delete it.
+// Corners can be dragged, added between two others, and deleted.
 const box = $('[data-draw]');
 if (box) {
     const form = $('#area');
@@ -13,6 +14,8 @@ if (box) {
     let past = []; // the shape before every change, for undo
     let picked = null;
     let editing = null;
+    let mode = null; // null: looking. 'draw': corner by corner. 'rect': two opposite corners.
+    let anchor = null; // the first corner of a rectangle
     let draw = () => {};
     let look = () => {};
 
@@ -26,8 +29,10 @@ if (box) {
     /** Tells at once what is wrong with the shape, and how big it is. */
     const tell = (hit) => {
         const message = wrong(hit);
-        $('[data-message]', problem).textContent = message;
-        problem.hidden = !message;
+        for (const el of [problem, $('[data-problem]')]) {
+            $('[data-message]', el).textContent = message;
+            el.hidden = !message;
+        }
         $('[data-size]').textContent = corners.length > 2 ? text('area_size', { n: corners.length, km: (metres(corners) / 1e6).toFixed(2) }) : '';
         return message;
     };
@@ -35,6 +40,7 @@ if (box) {
         $('[data-undo]').disabled = !past.length;
         $('[data-drop]').disabled = picked === null;
         $('[data-clear]').disabled = !corners.length;
+        $('[data-done]').disabled = corners.length < 3;
         draw();
         tell();
     };
@@ -72,31 +78,51 @@ if (box) {
     });
 
     /** Puts a saved area into the form, or empties it for a new one. */
-    const open = (area) => {
-        editing = area;
-        corners = area ? area.boundary.map((c) => [...c]) : [];
-        past = [];
-        picked = null;
+    const fill = (area) => {
         form.reset();
         form.action = area ? area.url : form.dataset.new;
         $('[type=checkbox][name=active]', form).checked = area?.active ?? true;
         if (area) {
             form.elements.name.value = area.name;
             form.elements.partner_id.value = area.partner_id;
-            const button = $('[data-open=delete-area]');
+            const button = $('[data-open=delete-area]', form);
             button.dataset.action = area.delete_url;
             button.dataset.fill = JSON.stringify({ ask: text('delete_ask', { name: area.name }) });
         }
-        $$('[data-only]', form).forEach((e) => { e.hidden = e.dataset.only !== (area ? 'edit' : 'new'); });
+        [form, $('[data-tools]')].forEach((root) => $$('[data-only]', root).forEach((e) => { e.hidden = e.dataset.only !== (area ? 'edit' : 'new'); }));
+        // The box's title is the component's own: "add" or "edit".
+        $$('#area-save-title [data-only]').forEach((e) => { e.hidden = e.dataset.only !== (area ? 'edit' : 'add'); });
+    };
+    const hint = () => {
+        $('[data-hint]').textContent = mode !== 'rect' ? T.tap_corners : anchor ? T.rect_second : T.rect_first;
+    };
+    /** Starts a new drawing, or changes a saved area. Null as the tool goes back to looking. */
+    const start = (tool, area = null) => {
+        mode = tool;
+        editing = area;
+        corners = area ? area.boundary.map((c) => [...c]) : [];
+        past = [];
+        picked = null;
+        anchor = null;
+        fill(area);
+        $('[data-idle]').hidden = mode !== null;
+        $('[data-tools]').hidden = mode === null;
+        hint();
         changed();
         if (area) look(corners);
-        box.scrollIntoView({ block: 'nearest' });
+        if (mode) box.scrollIntoView({ block: 'start' }); // the tools stay in sight under the map
     };
-    $('[type=checkbox][name=active]', form).checked = true;
+    $('[data-draw-new]').addEventListener('click', () => start('draw'));
+    $('[data-draw-rect]').addEventListener('click', () => start('rect'));
+    $('[data-cancel]').addEventListener('click', () => start(null));
+    $('[data-done]').addEventListener('click', () => {
+        const same = editing && JSON.stringify(corners) === JSON.stringify(editing.boundary);
+        if (!same && wrong()) return;
+        $('#area-save').showModal();
+    });
     document.addEventListener('click', ({ target }) => {
         const button = target.closest('[data-area]');
-        if (button) open(saved.find((a) => a.id === Number(button.dataset.area)));
-        if (target.closest('[data-new-area]')) open(null);
+        if (button) start('draw', saved.find((a) => a.id === Number(button.dataset.area)));
     });
 
     leaflet(box, box.dataset.tiles, { zoomControl: true, doubleClickZoom: false }).then(([L, map]) => {
@@ -106,17 +132,38 @@ if (box) {
             return L.divIcon({ className: '', html: root, iconSize: [0, 0] });
         };
         const fixed = (at, icon) => L.marker(at, { icon, interactive: false, keyboard: false }).addTo(map);
+        /** What can be done with a saved area, on the map where it is. */
+        const offer = (area, at) => {
+            const card = el('div', 'flex min-w-[170px] flex-col gap-2');
+            card.append(el('b', 'text-[17px]', area.name), el('span', 'text-slate', area.active ? area.partner : T.area_closed));
+            const change = el('button', 'btn btn-small', T.area_change);
+            change.type = 'button';
+            change.addEventListener('click', () => {
+                map.closePopup();
+                start('draw', area);
+            });
+            const drop = el('button', 'btn btn-danger btn-small', T.area_delete);
+            drop.type = 'button';
+            drop.addEventListener('click', () => {
+                map.closePopup();
+                fill(area);
+                $('[data-open=delete-area]', form).click();
+            });
+            card.append(change, drop);
+            L.popup().setLatLng(at).setContent(card).openOn(map);
+        };
+        /** A tap on a saved area or its name. While drawing, the tap is only a corner. */
+        const tapped = (area, latlng) => {
+            if (check.getAttribute('aria-pressed') === 'true') return dropPin(latlng);
+            if (!mode && Date.now() >= quiet) offer(area, latlng);
+        };
         const layers = new Map(saved.map((area) => {
-            // A tap on an area's name opens it, so it need not be looked up in the list below.
-            const name = L.marker(L.latLngBounds(area.boundary).getCenter(), { icon: label(area.name, area.active ? area.partner : T.area_closed, 'border-2 border-ink bg-white'), title: area.name })
-                .on('click', ({ latlng }) => {
-                    if (check.getAttribute('aria-pressed') === 'true') return dropPin(latlng);
-                    if (!past.length) open(area); // never over a drawing that is not saved
-                }).addTo(map);
-            return [area, [
-                L.polygon(area.boundary, { color: area.color, weight: 3, dashArray: area.active ? null : '3 7', fillColor: `url(#area-${area.pattern})`, fillOpacity: area.active ? 1 : 0.4, interactive: false }).addTo(map),
-                name,
-            ]];
+            const line = L.polygon(area.boundary, { color: area.color, weight: 3, dashArray: area.active ? null : '3 7', fillColor: `url(#area-${area.pattern})`, fillOpacity: area.active ? 1 : 0.4 }).addTo(map);
+            const name = L.marker(L.latLngBounds(area.boundary).getCenter(), { icon: label(area.name, area.active ? area.partner : T.area_closed, 'border-2 border-ink bg-white'), title: area.name }).addTo(map);
+            name.on('click', () => tapped(area, name.getLatLng()));
+            // The line's tap goes on to the map by itself: there it becomes a corner or the pin.
+            line.on('click', ({ latlng }) => { if (!mode && check.getAttribute('aria-pressed') !== 'true') offer(area, latlng); });
+            return [area, [line, name]];
         }));
 
         /** A corner close to another area sits exactly on its corner or line, so no gap stays between them. */
@@ -220,6 +267,22 @@ if (box) {
         map.on('click', ({ latlng }) => {
             if (Date.now() < quiet) return;
             if (check.getAttribute('aria-pressed') === 'true') return dropPin(latlng);
+            if (!mode) return;
+            if (mode === 'rect') {
+                const at = snap(latlng);
+                if (!anchor) {
+                    anchor = at;
+                    corners = [at];
+                } else {
+                    corners = [anchor, [anchor[0], at[1]], at, [at[0], anchor[1]]];
+                    anchor = null;
+                    mode = 'draw'; // from here the corners are moved like any others
+                }
+                past = [];
+                picked = null;
+                hint();
+                return changed();
+            }
             remember();
             corners.push(snap(latlng));
             picked = null;
@@ -229,6 +292,10 @@ if (box) {
         // A circle around the middle of the map, to start from.
         $$('[data-circle]').forEach((button) => button.addEventListener('click', () => {
             const { lat, lng } = map.getCenter();
+            if (!mode) start('draw');
+            mode = 'draw';
+            anchor = null;
+            hint();
             remember();
             corners = circle([lat, lng], Number(button.dataset.circle));
             picked = null;
@@ -261,6 +328,6 @@ if (box) {
         const all = saved.flatMap((a) => a.boundary);
         if (all.length) look(all);
         else map.setView(JSON.parse(box.dataset.center), 14);
-        changed();
+        start(null);
     });
 }
