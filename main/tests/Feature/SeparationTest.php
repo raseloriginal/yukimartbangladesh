@@ -79,7 +79,7 @@ class SeparationTest extends TestCase
 
         $this->asDb($one->owner);
         foreach (array_diff($this->tables(), self::LIST) as $table) {
-            if ($table === 'requests') {
+            if ($table === 'requests' || $table === 'map_center') { // the admin's alone
                 $this->assertSame([0, 1], [DB::table($table)->count(), $this->owner()->table($table)->count()]);
 
                 continue;
@@ -221,7 +221,7 @@ class SeparationTest extends TestCase
         $this->fillEmptyTables($one);
 
         $this->asDb($admin);
-        $open = ['partners' => 1, 'users' => 2, 'areas' => 2, 'categories' => 1, 'catalogue' => 2, 'requests' => 1]; // the admin and the partner, not the partner's people
+        $open = ['partners' => 1, 'users' => 2, 'areas' => 2, 'categories' => 1, 'catalogue' => 2, 'requests' => 1, 'map_center' => 1]; // the admin and the partner, not the partner's people
         foreach ($this->tables() as $table) {
             $this->assertSame($open[$table] ?? 0, DB::table($table)->count(), $table);
         }
@@ -279,6 +279,7 @@ class SeparationTest extends TestCase
         $p = ['partner_id' => $s->partner];
         $db = $this->owner();
         $user = $s->owner->id;
+        $db->table('map_center')->insertOrIgnore(['lat' => 24.37, 'lng' => 88.6]);
         $man = $s->man->id;
         $order = $db->table('orders')->where($p)->value('id') ?? $this->webOrder($s, [$s->rice => 1]);
         $trip = $db->table('trips')->insertGetId($p + ['area_id' => $s->area, 'area_names' => 'x', 'delivery_date' => now(), 'slot_name' => 'x', 'slot_starts_at' => '10:00', 'slot_ends_at' => '12:00', 'delivery_man_id' => $man, 'created_by' => $user]);

@@ -65,6 +65,12 @@ class AdminService
         }
     }
 
+    /** The point every area's distance is measured from. */
+    public function setCenter(string $key, float $lat, float $lng): void
+    {
+        Once::run($key, 'area.center', fn () => DB::table('map_center')->upsert(['one' => true, 'lat' => $lat, 'lng' => $lng], ['one']));
+    }
+
     /** Only an area without customers, orders or trips. Any other can be closed. */
     public function deleteArea(int $id, string $key): string
     {

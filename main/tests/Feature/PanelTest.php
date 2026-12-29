@@ -313,4 +313,16 @@ class PanelTest extends TestCase
         $this->actingAs($one->owner)->get('/partner/products')->assertHeaderMissing('Clear-Site-Data')->assertSee('speculationrules');
         $this->save($one->owner, "/partner/products/$one->rice", ['selling_price' => '71'])->assertOk()->assertHeader('Clear-Site-Data', '"prefetchCache"');
     }
+
+    public function test_only_the_admin_sets_the_center_that_areas_are_measured_from(): void
+    {
+        $one = $this->shop();
+        $this->save($one->owner, '/admin/map-center', ['lat' => '24.37', 'lng' => '88.60'])->assertForbidden();
+        $admin = $this->admin();
+        $this->save($admin, '/admin/map-center', ['lat' => '95', 'lng' => '88.6'])->assertJsonValidationErrorFor('lat');
+        $this->save($admin, '/admin/map-center', ['lat' => '24.37', 'lng' => '88.60'])->assertOk();
+        $this->save($admin, '/admin/map-center', ['lat' => '24.38', 'lng' => '88.61'])->assertOk(); // moved, still one
+        $this->assertSame([24.38, 88.61], array_map(floatval(...), array_values((array) $this->owner()->table('map_center')->sole(['lat', 'lng']))));
+        $this->actingAs($admin)->get('/admin/areas')->assertSee('[24.38,88.61]', false);
+    }
 }

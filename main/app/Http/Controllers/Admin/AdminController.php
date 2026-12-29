@@ -15,6 +15,7 @@ use App\Support\Input;
 use App\Support\Shape;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /** Super Admin: adds partners, draws areas and gives them to partners, and passes on orders nobody serves yet. */
 class AdminController extends Controller
@@ -68,7 +69,16 @@ class AdminController extends Controller
         return view('admin.areas', [
             'partners' => Partner::with('areas')->orderBy('id')->get(),
             'for' => $request->integer('partner'),
+            'center' => DB::table('map_center')->first(['lat', 'lng']),
         ]);
+    }
+
+    public function saveCenter(Request $request, AdminService $admin)
+    {
+        $this->check($request, ['lat' => ['required', 'numeric', 'between:-90,90'], 'lng' => ['required', 'numeric', 'between:-180,180']]);
+        $admin->setCenter((string) $request->input('_key'), round($request->float('lat'), 6), round($request->float('lng'), 6));
+
+        return $this->done(t('areas.center_saved'), route('admin.areas'));
     }
 
     public function saveArea(Request $request, AdminService $admin, ?int $id = null)
