@@ -1,6 +1,6 @@
 {{-- Opened by any [data-open="id"]. With an action it holds a form; "add" and "edit" show their own title. --}}
-@props(['id', 'title', 'edit' => null, 'action' => null, 'save' => null, 'danger' => false])
-<dialog id="{{ $id }}" class="dialog" aria-labelledby="{{ $id }}-title">
+@props(['id', 'title', 'edit' => null, 'action' => null, 'save' => null, 'danger' => false, 'stay' => false])
+<dialog id="{{ $id }}" class="dialog" aria-labelledby="{{ $id }}-title" @if ($stay) data-stay @endif>
     <div class="mb-4 flex items-center justify-between gap-3">
         <div id="{{ $id }}-title" class="text-[22px] font-bold">
             <span @if ($edit) data-only="add" @endif>{{ $title }}</span>

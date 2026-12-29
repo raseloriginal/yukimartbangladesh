@@ -1,5 +1,5 @@
 {{-- A new password is shown here once. --}}
-<x-dialog id="login-details" :title="t('password.ready')">
+<x-dialog id="login-details" :title="t('password.ready')" stay>
     <div class="flex flex-col gap-4">
         <p class="flex gap-2 rounded-box bg-marigold-light px-4 py-3 font-semibold"><x-icon name="alert" class="mt-0.5" />{{ t('password.once') }}</p>
         <b data-login="name" class="text-[20px]"></b>

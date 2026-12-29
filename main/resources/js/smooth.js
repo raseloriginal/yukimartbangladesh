@@ -35,6 +35,20 @@ addEventListener('pageshow', stopBar);
 // Without this an iPhone does not show a button as pressed.
 document.addEventListener('touchstart', () => {}, { passive: true });
 
+// A tap beside an open box closes it, as in a phone app. Not one that shows something only once (data-stay).
+const beside = (event) => {
+    const box = event.target;
+    if (!box.matches?.('dialog[open]:not([data-stay])') || box.querySelector('form[data-busy]')) return false;
+    const r = box.getBoundingClientRect(); // its own padding belongs to it
+    return event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom;
+};
+let pressed = null; // where the finger went down: dragging out of the box must not close it
+document.addEventListener('pointerdown', (event) => { pressed = beside(event) ? event.target : null; });
+document.addEventListener('click', (event) => {
+    if (pressed === event.target && beside(event)) event.target.close();
+    pressed = null;
+});
+
 // A form that opens from the bottom stays above the keyboard.
 const view = window.visualViewport;
 const lift = () => {
