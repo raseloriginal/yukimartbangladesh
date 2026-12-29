@@ -7,6 +7,7 @@
     $shapes = $areas->map(fn ($a) => ['name' => $a->name, 'boundary' => $a->boundary, 'chosen' => $ids->contains($a->id),
         'count' => isset($counts[$a->id]) ? t('dispatch.orders', ['n' => $counts[$a->id]]) : t('dispatch.no_orders'),
         'url' => $tap($a)]);
+    $waiting = $areas->whereIn('id', $counts->keys())->pluck('id');
 @endphp
 <x-panel :title="t('dispatch.title')" :help="t('dispatch.help')" section="delivery" page="dispatch" live>
     <main class="flex flex-col gap-4 p-4 lg:px-8 lg:py-4">
@@ -24,7 +25,8 @@
                     <h2 class="text-[20px]">{{ $chosen->pluck('name')->join(', ') }}</h2>
                     @if ($areas->count() > 1)
                         <nav aria-label="{{ t('dispatch.areas') }}" class="flex flex-col gap-2"><span class="label">{{ t('dispatch.areas') }}</span><div class="flex flex-wrap gap-2">
-                            @foreach ($areas as $a)@php($on = $ids->contains($a->id))<a href="{{ $tap($a) }}" aria-label="{{ t($on ? 'dispatch.area_out' : 'dispatch.area_in', ['name' => $a->name]) }}" @class(['flex min-h-12 items-center gap-1.5 rounded-box border-2 px-3 font-semibold', 'border-pond bg-pond text-white' => $on, 'border-line bg-white' => ! $on])><x-icon :name="$on ? 'check' : 'plus'" size="18" width="3" />{{ $a->name }} ({{ $counts[$a->id] ?? 0 }})</a>@endforeach
+                            @if ($waiting->count() > 1 && $waiting->diff($ids)->isNotEmpty())<a data-tap-area href="{{ route('dispatch', ['date' => $date, 'slot' => $slot->id, 'areas' => $waiting->join(',')]) }}" class="flex min-h-12 w-full items-center justify-center gap-1.5 rounded-box border-2 border-dashed border-pond px-3 font-semibold text-pond"><x-icon name="check" size="18" width="3" />{{ t('dispatch.all_waiting') }}</a>@endif
+                            @foreach ($areas as $a)@php($on = $ids->contains($a->id))<a data-tap-area href="{{ $tap($a) }}" aria-label="{{ t($on ? 'dispatch.area_out' : 'dispatch.area_in', ['name' => $a->name]) }}" @class(['flex min-h-12 items-center gap-1.5 rounded-box border-2 px-3 font-semibold', 'border-pond bg-pond text-white' => $on, 'border-line bg-white' => ! $on])><x-icon :name="$on ? 'check' : 'plus'" size="18" width="3" />{{ $a->name }} ({{ $counts[$a->id] ?? 0 }})</a>@endforeach
                         </div></nav>
                     @endif
                     @if ($orders->isEmpty())

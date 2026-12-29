@@ -98,10 +98,7 @@ function start(config) {
     draw();
 
     function home() {
-        const areaSelect = $('[data-area]');
-        areaSelect.value = area ?? '';
-        areaSelect.addEventListener('change', () => setArea(areaSelect.value));
-        const askArea = areaPopup(areaSelect);
+        const askArea = areaPopup();
 
         const cards = $$('[data-product]').map((el) => ({ el, id: Number(el.dataset.product), of: el.dataset.of, name: plain($('[data-name]', el).textContent) }));
         page.addEventListener('click', (event) => {
@@ -187,13 +184,27 @@ function start(config) {
     }
 
     /** Asks where the customer is: by the phone's location, or from the list. Nothing goes into the bag before that. */
-    function areaPopup(areaSelect) {
+    function areaPopup() {
+        const picks = $$('[data-pick-area]', $('#ask-area'));
+        const shownName = $('[data-area-name]');
+        const nameOf = (id) => picks.find((b) => b.dataset.pickArea === String(id))?.textContent.trim();
+        /** The chosen area: its name on top, and marked in the list. */
+        const mark = () => {
+            picks.forEach((b) => b.setAttribute('aria-pressed', area !== null && b.dataset.pickArea === String(area)));
+            shownName.textContent = area === null ? shownName.dataset.unpicked : area === 0 ? T.other_area : nameOf(area) ?? shownName.dataset.unpicked;
+        };
+        $('[data-area-search]')?.addEventListener('input', (event) => {
+            const q = plain(event.target.value);
+            picks.forEach((b) => { b.hidden = b.dataset.pickArea !== '0' && !plain(b.textContent).includes(q); });
+        });
+        mark();
         const dialog = $('#ask-area');
         const boundaries = Object.entries(JSON.parse($('#shop-boundaries').textContent));
         const button = $('[data-locate]', dialog);
         const problem = $('[data-locate-problem]', dialog);
         const later = box(() => sessionStorage, 'area-later'); // closed once: not again in this tab, until + is pressed
         let wanted = null; // the product whose + opened this
+        let located = false;
         const say = (message) => {
             $('span', problem).textContent = message;
             problem.hidden = !message;
@@ -201,8 +212,11 @@ function start(config) {
         const choose = (id) => {
             const product = products.get(wanted);
             setArea(id);
-            areaSelect.value = id;
+            mark();
             dialog.close();
+            // Found by the phone's location, the person has not seen which one: say it.
+            if (located && area) toast(text('area_found', { name: nameOf(area) }));
+            located = false;
             if (product && priceOf(product) !== null) put(product.id, 1);
         };
         dialog.addEventListener('close', () => { wanted = null; later.set(true); say(''); });
@@ -227,7 +241,10 @@ function start(config) {
                 if (coords.accuracy > 1000) return done(T.locate_off);
                 const found = boundaries.find(([, corners]) => inside(corners, coords.latitude, coords.longitude));
                 done(found ? '' : T.locate_none);
-                if (found && dialog.open) choose(found[0]);
+                if (found && dialog.open) {
+                    located = true;
+                    choose(found[0]);
+                }
             }, () => done(T.locate_off), { enableHighAccuracy: true, timeout: 15000 });
         });
         const open = (product = null) => {
@@ -455,6 +472,16 @@ function start(config) {
             $('[data-coupon-text]').textContent = coupon ? text('coupon_on', { amount: taka(t.discount) }) : '';
         });
     }
+}
+
+/** A short message at the bottom that goes away by itself. */
+function toast(message) {
+    $('[data-toast]')?.remove();
+    const note = Object.assign(document.createElement('div'), { className: 'fixed inset-x-4 bottom-24 z-[1001] mx-auto max-w-md rounded-box bg-ink px-4 py-3 text-center font-semibold text-white motion-safe:animate-[toast_5s_forwards]', textContent: message });
+    note.dataset.toast = '';
+    note.setAttribute('role', 'status');
+    document.body.append(note);
+    setTimeout(() => note.remove(), 5000);
 }
 
 /** The same letter can be typed in two ways (য়), and capital letters do not matter. */

@@ -1,4 +1,7 @@
+import { forgetKey } from './forms';
 import { el, leaflet } from './leaflet';
+import { refresh } from './refresh';
+import { startBar, stopBar } from './smooth';
 import { $, $$, text } from './util';
 
 const box = $('[data-trip-map]');
@@ -157,27 +160,59 @@ if (box) {
     }).catch(() => {});
 }
 
-/** P4: tap areas to put them in one trip. The chosen ones are filled, the others have a dashed line. */
+/**
+ * P4: tap areas to put them in one trip. The chosen ones are filled, the others have a dashed line.
+ * The page is brought up to date where it is; the map stays as the person left it.
+ */
 if (areas) {
+    let busy = false;
+    const choose = async (url) => {
+        if (busy) return; // the next tap counts from the new choice, not the old one
+        busy = true;
+        startBar();
+        // What is sent changes with the areas, so it is a new thing to the server.
+        const form = $('#dispatch');
+        if (form) forgetKey(form);
+        if (await refresh(url)) {
+            history.replaceState(null, '', url);
+            stopBar();
+            busy = false;
+        } else {
+            location.assign(url);
+        }
+    };
+    document.addEventListener('click', (event) => {
+        const link = event.target.closest('[data-tap-area]');
+        if (!link || event.button || event.ctrlKey || event.metaKey) return;
+        event.preventDefault();
+        choose(link.href);
+    });
+
     leaflet(areas, areas.dataset.tiles).then(([L, map]) => {
         L.control.zoom({ position: 'bottomright' }).addTo(map);
+        const drawn = L.layerGroup().addTo(map);
         const bounds = L.latLngBounds();
-        JSON.parse(areas.dataset.areas).forEach((area) => {
-            const go = () => location.assign(area.url);
-            const shape = L.polygon(area.boundary, area.chosen ? { color: '#0F4C5C', weight: 4, fillOpacity: 0.3 } : { color: '#4C5F67', weight: 3, dashArray: '8 7', fillColor: '#FFFFFF', fillOpacity: 0.35 })
-                .addTo(map).on('click', go);
-            bounds.extend(shape.getBounds());
-            const label = el('span', `flex w-max -translate-x-1/2 -translate-y-1/2 flex-col rounded-box border-2 border-pond px-3 py-1.5 text-center text-[14px] leading-snug ${area.chosen ? 'bg-pond text-white' : 'bg-white'}`);
-            label.append(el('b', 'text-[16px]', area.name), el('span', '', area.count));
-            pressable(L.marker(shape.getBounds().getCenter(), { icon: L.divIcon({ className: '', html: label, iconSize: [0, 0] }), title: area.name }), go).addTo(map);
-        });
+        const draw = () => {
+            drawn.clearLayers();
+            JSON.parse(areas.dataset.areas).forEach((area) => {
+                const go = () => choose(area.url);
+                const shape = L.polygon(area.boundary, area.chosen ? { color: '#0F4C5C', weight: 4, fillOpacity: 0.3 } : { color: '#4C5F67', weight: 3, dashArray: '8 7', fillColor: '#FFFFFF', fillOpacity: 0.35 })
+                    .addTo(drawn).on('click', go);
+                bounds.extend(shape.getBounds());
+                const label = el('span', `flex w-max -translate-x-1/2 -translate-y-1/2 flex-col rounded-box border-2 border-pond px-3 py-1.5 text-center text-[14px] leading-snug ${area.chosen ? 'bg-pond text-white' : 'bg-white'}`);
+                label.append(el('b', 'text-[16px]', area.name), el('span', '', area.count));
+                pressable(L.marker(shape.getBounds().getCenter(), { icon: L.divIcon({ className: '', html: label, iconSize: [0, 0] }), title: area.name }), go).addTo(drawn);
+            });
+        };
+        draw();
         const fit = () => map.fitBounds(bounds, { padding: [16, 16] });
         fit();
         new ResizeObserver(() => { map.invalidateSize(); fit(); }).observe(areas);
+        document.addEventListener('page:refreshed', draw);
     }).catch(() => {});
 }
 
 // P4: a second open trip for the same man is allowed, with a warning.
-$('[data-man]')?.addEventListener('change', (event) => {
-    $('[data-busy-note]').hidden = !('busy' in event.target.selectedOptions[0].dataset);
+document.addEventListener('change', (event) => {
+    if (event.target.matches('[data-man]')) $('[data-busy-note]').hidden = !('busy' in event.target.selectedOptions[0].dataset);
 });

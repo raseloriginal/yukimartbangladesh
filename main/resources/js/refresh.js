@@ -6,14 +6,15 @@ import { $, $$ } from './util';
  */
 
 // These pages keep their own numbers in the script. They are always opened afresh.
-const OWN_STATE = '[data-order], [data-assign], [data-draw], [data-areas], [data-trip-map], [data-collect], [data-outside], [data-returns], [data-settle], [data-pay], [data-stepper], [data-location], [data-shop], [data-before-login]';
+const OWN_STATE = '[data-order], [data-assign], [data-draw], [data-trip-map], [data-collect], [data-outside], [data-returns], [data-settle], [data-pay], [data-stepper], [data-location], [data-shop], [data-before-login]';
 
 /** Parts a script attaches to once, when the page opens. A new one would be dead until then. */
 const scripted = (root) => [
+    ...$$('[data-areas]', root).map(() => 'areas'),
     ...$$('[data-map]', root).map((el) => `map ${el.closest('dialog')?.id} ${JSON.stringify(el.dataset)}`),
     ...$$('[data-amount]', root).map((el) => `amount ${el.closest('dialog').id}`),
     ...$$('[data-prices] input[data-old]', root).map((el) => `price ${el.dataset.id} ${el.dataset.point}`),
-    ...$$('[data-prices], #product form, #coupon form, [data-man], [data-pick-partner]', root).map((el) => `${el.tagName} ${el.closest('[id]')?.id}`),
+    ...$$('[data-prices], #product form, #coupon form, [data-pick-partner]', root).map((el) => `${el.tagName} ${el.closest('[id]')?.id}`),
 ];
 
 /** What the page says, and the newest order on it. */
@@ -48,6 +49,8 @@ function morph(old, fresh) {
     }
     // Whether something is folded out is the person's choice.
     const mine = (name) => name === 'open' && (old.tagName === 'DETAILS' || old.tagName === 'DIALOG');
+    // The area map draws itself again from this; what Leaflet put on the element stays.
+    if (old.matches('[data-areas]')) return void old.setAttribute('data-areas', fresh.getAttribute('data-areas'));
     for (const { name } of [...old.attributes]) if (!fresh.hasAttribute(name) && !mine(name)) old.removeAttribute(name);
     for (const { name, value } of fresh.attributes) if (old.getAttribute(name) !== value && !mine(name)) old.setAttribute(name, value);
     if (old.matches('[data-map]')) return; // the map draws its own inside

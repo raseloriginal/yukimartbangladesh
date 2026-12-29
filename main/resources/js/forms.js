@@ -7,6 +7,9 @@ const keys = new WeakMap();
 /** One key per thing being saved. It stays the same on a retry, so the server never records twice. */
 const keyFor = (form) => keys.get(form) ?? keys.set(form, form.dataset.key || uuid()).get(form);
 
+/** The person chose something else in this form: the next send is a new thing. */
+export const forgetKey = (form) => keys.delete(form);
+
 export function clearErrors(form) {
     $$('[data-error]', form).forEach((el) => { el.hidden = true; });
     $$('[aria-invalid]', form).forEach((el) => el.removeAttribute('aria-invalid'));

@@ -6,12 +6,10 @@
             <a href="{{ route('shop') }}" data-home aria-label="{{ t('shop.back_home') }}" class="hidden size-12 flex-none items-center justify-center max-lg:group-data-[view=list]/shop:flex"><x-icon name="back" size="26" width="2.5" /></a>
             <div class="min-w-0 flex-1 basis-[calc(100%-60px)] max-lg:group-data-[view=list]/shop:hidden lg:flex-none lg:basis-auto">
                 <h1><x-logo light class="h-7 lg:h-8" /></h1>
-                <div class="flex items-center">
-                <label class="flex min-w-0 items-center gap-1 text-[14px] lg:text-[15px]">{{ t('shop.your_area') }}
-                    <select data-area class="min-h-8 min-w-0 rounded-md bg-pond font-bold underline underline-offset-4"><option value="">{{ t('shop.pick_area') }}</option>@foreach ($areas as $area)<option value="{{ $area->id }}">{{ $area->name }}</option>@endforeach<option value="0">{{ t('shop.other_area') }}</option></select>
-                </label>
-                <button type="button" data-open="ask-area" aria-label="{{ t('shop.ask_locate') }}" class="flex size-11 flex-none items-center justify-center"><x-icon name="locate" size="20" /></button>
-                </div>
+                <button type="button" data-open="ask-area" class="mt-1 flex min-h-11 w-full max-w-[340px] items-center gap-2 rounded-box border border-white/40 px-3 text-left text-[15px]">
+                    <x-icon name="locate" size="18" class="flex-none" /><span class="flex-none">{{ t('shop.your_area') }}</span>
+                    <b data-area-name data-unpicked="{{ t('shop.pick_area') }}" class="min-w-0 flex-1 truncate text-[16px]">{{ t('shop.pick_area') }}</b><x-icon name="next" size="18" width="3" class="flex-none rotate-90" />
+                </button>
             </div>
             <a data-call hidden href="tel:" aria-label="{{ t('shop.call_label') }}" class="flex size-12 flex-none items-center justify-center gap-2.5 rounded-box border border-white/40 max-lg:group-data-[view=list]/shop:hidden lg:order-1 lg:w-auto lg:border-0">
                 <x-icon name="phone" size="24" /><span class="hidden leading-snug lg:block">{{ t('shop.call_too') }}<b data-phone class="block text-[17px]"></b></span>
@@ -93,7 +91,11 @@
         <p data-locate-problem role="alert" hidden class="flex gap-2 rounded-box border border-marigold bg-marigold-light px-4 py-3 font-semibold"><x-icon name="alert" class="mt-0.5" /><span></span></p>
         <p class="text-[14px] text-slate">{{ t('shop.ask_private') }}</p>
         <div class="flex flex-col gap-2"><h2 class="text-[18px]">{{ t('shop.ask_or') }}</h2>
-            <div class="grid grid-cols-2 gap-2">@foreach ($areas as $area)<button type="button" data-pick-area="{{ $area->id }}" class="btn btn-2">{{ $area->name }}</button>@endforeach<button type="button" data-pick-area="0" class="btn btn-2">{{ t('shop.other_area') }}</button></div>
+            @if ($areas->count() > 8)<input type="search" data-area-search aria-label="{{ t('shop.area_search') }}" placeholder="{{ t('shop.area_search') }}" autocomplete="off" class="input">@endif
+            <div class="grid grid-cols-2 gap-2">
+                @foreach ($areas as $area)<button type="button" data-pick-area="{{ $area->id }}" aria-pressed="false" class="group btn btn-2 whitespace-normal aria-pressed:bg-pond aria-pressed:text-white"><x-icon name="check" size="18" width="3" class="hidden group-aria-pressed:block" />{{ $area->name }}</button>@endforeach
+                <button type="button" data-pick-area="0" aria-pressed="false" class="group btn btn-2 col-span-2 border-dashed aria-pressed:bg-pond aria-pressed:text-white"><x-icon name="check" size="18" width="3" class="hidden group-aria-pressed:block" />{{ t('shop.other_area') }}</button>
+            </div>
         </div>
     </div>
 </x-dialog>

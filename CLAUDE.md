@@ -80,6 +80,7 @@ First-time setup is in `README.md`.
 - A trip takes one or more areas of one day and slot (`area_ids`). `trips.area_id` is only the first; show `trips.area_names`, and an order's own area for each stop.
 - Links are fetched when a finger touches them (speculation rules in `base.blade.php`), so a GET must never change anything. `DropPrefetched` throws fetched pages away after every save.
 - After a save on the same page, and on a tap of the new-data button, `refresh.js` changes only what differs. A page whose script keeps its own numbers is listed there (`OWN_STATE`) and is opened afresh. A live change never moves the page by itself.
+- Choosing areas on the dispatch page brings the page up to date where it is: `refresh.js` leaves the area map's element alone and `trip-map.js` draws it again.
 - Lock order: trip, then order, then customer. Every trip action starts with `TripService::lock($id, [stages])`.
 - A key that comes again with other input is refused, never answered with the first result.
 - Trip stages: collecting → delivering → submitted → closed. A declined or withdrawn settlement goes back to delivering.

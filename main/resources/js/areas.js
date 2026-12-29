@@ -34,6 +34,7 @@ if (box) {
     const changed = () => {
         $('[data-undo]').disabled = !past.length;
         $('[data-drop]').disabled = picked === null;
+        $('[data-clear]').disabled = !corners.length;
         draw();
         tell();
     };
@@ -58,6 +59,14 @@ if (box) {
     $('[data-drop]').addEventListener('click', () => {
         remember();
         corners.splice(picked, 1);
+        picked = null;
+        changed();
+    });
+
+    // Start the drawing over. "Undo" brings it back.
+    $('[data-clear]').addEventListener('click', () => {
+        remember();
+        corners = [];
         picked = null;
         changed();
     });
@@ -97,10 +106,18 @@ if (box) {
             return L.divIcon({ className: '', html: root, iconSize: [0, 0] });
         };
         const fixed = (at, icon) => L.marker(at, { icon, interactive: false, keyboard: false }).addTo(map);
-        const layers = new Map(saved.map((area) => [area, [
-            L.polygon(area.boundary, { color: area.color, weight: 3, dashArray: area.active ? null : '3 7', fillColor: `url(#area-${area.pattern})`, fillOpacity: area.active ? 1 : 0.4, interactive: false }).addTo(map),
-            fixed(L.latLngBounds(area.boundary).getCenter(), label(area.name, area.active ? area.partner : T.area_closed, 'border-2 border-ink bg-white')),
-        ]]));
+        const layers = new Map(saved.map((area) => {
+            // A tap on an area's name opens it, so it need not be looked up in the list below.
+            const name = L.marker(L.latLngBounds(area.boundary).getCenter(), { icon: label(area.name, area.active ? area.partner : T.area_closed, 'border-2 border-ink bg-white'), title: area.name })
+                .on('click', ({ latlng }) => {
+                    if (check.getAttribute('aria-pressed') === 'true') return dropPin(latlng);
+                    if (!past.length) open(area); // never over a drawing that is not saved
+                }).addTo(map);
+            return [area, [
+                L.polygon(area.boundary, { color: area.color, weight: 3, dashArray: area.active ? null : '3 7', fillColor: `url(#area-${area.pattern})`, fillOpacity: area.active ? 1 : 0.4, interactive: false }).addTo(map),
+                name,
+            ]];
+        }));
 
         /** A corner close to another area sits exactly on its corner or line, so no gap stays between them. */
         const snap = ({ lat, lng }) => {
