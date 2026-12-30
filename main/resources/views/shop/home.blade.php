@@ -6,7 +6,8 @@
         <div class="mx-auto flex w-full max-w-[1312px] flex-wrap items-center gap-x-2 gap-y-3 px-4 py-3 max-lg:group-data-[view=list]/shop:pl-1 lg:gap-x-8 lg:px-6 lg:py-4">
             <a href="{{ route('shop') }}" data-home aria-label="{{ t('shop.back_home') }}" class="hidden size-12 flex-none items-center justify-center max-lg:group-data-[view=list]/shop:flex"><x-icon name="back" size="26" width="2.5" /></a>
             <div class="min-w-0 flex-1 basis-[calc(100%-60px)] max-lg:group-data-[view=list]/shop:hidden lg:flex-none lg:basis-auto">
-                <h1><x-logo light class="h-7 lg:h-8" /></h1>
+                <div class="flex h-7 items-center gap-3 lg:h-8"><h1><x-logo light class="h-7 lg:h-8" /></h1>
+                    <button type="button" data-install hidden class="ml-auto flex h-8 flex-none items-center rounded-box bg-marigold px-3 text-[14px] font-bold text-ink lg:ml-0">{{ t('install_button') }}</button></div>
                 <button type="button" data-open="ask-area" class="mt-1 flex min-h-11 w-full max-w-[340px] items-center gap-2 rounded-box border border-white/40 px-3 text-left text-[15px]">
                     <x-icon name="locate" size="18" class="flex-none" /><span class="flex-none">{{ t('shop.your_area') }}</span>
                     <b data-area-name data-unpicked="{{ t('shop.pick_area') }}" class="min-w-0 flex-1 truncate text-[16px]">{{ t('shop.pick_area') }}</b><x-icon name="next" size="18" width="3" class="flex-none rotate-90" />

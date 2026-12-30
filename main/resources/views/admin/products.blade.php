@@ -18,7 +18,7 @@
                                 <td data-label="{{ t('products.category') }}">{{ $product->category->name }}</td>
                                 <td data-label="{{ t('catalogue.who') }}">@if ($who->isEmpty())<span class="text-slate">{{ t('catalogue.nobody') }}</span>@else<span class="max-lg:text-right">{{ $who->join(', ') }}</span>@endif</td>
                                 <td data-label="{{ t('products.on_site') }}"><x-active :on="$product->active" /></td>
-                                <td class="lg:w-0 max-lg:justify-end! max-lg:pt-1!"><button type="button" data-open="product" data-mode="edit" data-action="{{ route('admin.products.save', $product->id) }}" data-fill="{{ json_encode([...$product->only('name', 'unit', 'category_id', 'active'), 'photo_url' => $product->photoUrl()]) }}" class="btn btn-2 btn-small">{{ t('change') }}</button></td>
+                                <td class="lg:w-0 max-lg:justify-end! max-lg:pt-1!"><button type="button" data-open="product" data-mode="edit" data-action="{{ route('admin.products.save', $product->id) }}" data-fill="{{ json_encode([...$product->only('name', 'unit', 'category_id', 'active', 'per_order'), 'photo_url' => $product->photoUrl()]) }}" class="btn btn-2 btn-small">{{ t('change') }}</button></td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -45,6 +45,7 @@
                 </div>
             </div>
             <x-error for="photo" />
+            <div><x-switch name="per_order" :label="t('packets.tick')" /><p class="text-[14px] text-slate">{{ t('packets.tick_help') }}</p></div>
             <div data-only="edit" hidden><x-switch :label="t('catalogue.active')" /></div>
         </x-dialog>
     </x-slot:dialogs>

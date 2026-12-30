@@ -8,6 +8,12 @@ const page = $('[data-shop]');
 const data = $('#shop-config');
 if (data) start(JSON.parse(data.textContent));
 
+// Checking an order: the number from the last order is already written.
+const myPhone = $('[data-my-phone]');
+if (myPhone && !myPhone.value) {
+    try { myPhone.value = JSON.parse(localStorage.getItem('me'))?.phone ?? ''; } catch { /* storage is off */ }
+}
+
 
 /** Storage can be full or switched off; then the page still works until it is closed. */
 function box(store, name) {
@@ -28,6 +34,7 @@ function start(config) {
     const bagBox = box(() => localStorage, 'bag');
     const areaBox = box(() => localStorage, 'area');
     const draftBox = box(() => sessionStorage, 'checkout'); // only this tab: a phone may be shared
+    const meBox = box(() => localStorage, 'me'); // who ordered last from this phone, until they say otherwise
 
     const read = () => Object.entries(bagBox.get() ?? {}).map(([id, n]) => [Number(id), Number(n)]);
     const saved = read();
@@ -333,7 +340,8 @@ function start(config) {
         const draft = draftBox.get() ?? { key: uuid() };
         form.dataset.key = draft.key;
         const typed = ['name', 'phone', 'area_name', 'address', 'landmark', 'lat', 'lng'];
-        typed.forEach((name) => { field[name].value = draft[name] ?? ''; });
+        const kept = meBox.get();
+        typed.forEach((name) => { field[name].value = draft[name] ?? kept?.[name] ?? ''; });
         const slots = () => $$('input[name=slot]', form);
         const chosenSlot = () => slots().find((r) => r.checked);
         /** The times of whoever serves the area. Without one, the customer hears the time on the phone. */
@@ -350,6 +358,34 @@ function start(config) {
         drawSlots(shop()?.slots ?? [], draft.slot);
         const remember = () => draftBox.set({ key: draft.key, slot: chosenSlot()?.value, coupon: coupon?.code, ...Object.fromEntries(typed.map((name) => [name, field[name].value])) });
         remember();
+
+        // Someone who ordered before sees their details in one card, and opens the boxes only to change them.
+        const card = $('[data-me]');
+        const boxes = [$('[data-you]'), $('[data-place]')];
+        const fold = (on) => {
+            card.hidden = !on;
+            boxes.forEach((part) => { part.hidden = on; });
+        };
+        const same = kept && ['name', 'phone', 'address', 'landmark', 'lat', 'lng'].every((name) => field[name].value === (kept[name] ?? ''));
+        if (same && kept.name && kept.phone && kept.address) {
+            $('[data-me-name]').textContent = kept.name;
+            $('[data-me-phone]').textContent = kept.phone;
+            $('[data-me-address]').textContent = [kept.address, kept.landmark].filter(Boolean).join(', ');
+            $('[data-me-pin]').hidden = !kept.lat;
+            fold(true);
+        }
+        $('[data-me-change]').addEventListener('click', () => { fold(false); field.name.focus(); });
+        $('[data-me-forget]').addEventListener('click', () => {
+            meBox.set(null);
+            ['name', 'phone', 'address', 'landmark', 'lat', 'lng'].forEach((name) => { field[name].value = ''; });
+            fold(false);
+            remember();
+            drawHere();
+        });
+        // The pin belongs to the saved address. Another address, another place.
+        field.address.addEventListener('input', () => {
+            if (kept?.lat && field.lat.value === kept.lat && field.address.value !== kept.address) setHere('', '');
+        });
 
         const areas = $$('input[name=area_id]', form);
         areas.forEach((radio) => { radio.checked = area !== null && Number(radio.value) === area; });
@@ -453,6 +489,8 @@ function start(config) {
 
         const closed = $('#slot-closed');
         form.addEventListener('form:failed', ({ detail }) => {
+            // Something in a folded box is refused: open the boxes, or the message cannot be seen.
+            if (Object.keys(detail.errors ?? {}).some((name) => typed.includes(name))) fold(false);
             const news = detail.data;
             if (detail.errors?.slot && news?.slots?.length) askSlot(news.slots);
             else closed.close();
@@ -490,6 +528,7 @@ function start(config) {
         }
 
         form.addEventListener('form:ok', () => {
+            meBox.set(Object.fromEntries(typed.map((name) => [name, field[name].value])));
             bagBox.set(null);
             draftBox.set(null);
         });

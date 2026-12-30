@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Services\Packets;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -351,6 +352,28 @@ class PanelTest extends TestCase
         $this->asDb($one->owner);
         $this->expectException(QueryException::class);
         DB::table('partners')->where('id', $one->partner)->update(['office_lat' => 1]);
+    }
+
+    public function test_the_delivery_man_sees_loose_goods_as_one_packet_per_order(): void
+    {
+        $one = $this->shop();
+        $admin = $this->admin();
+        $item = $this->owner()->table('catalogue')->join('products', 'products.catalogue_id', '=', 'catalogue.id')->where('products.id', $one->rice)->first(['catalogue.id', 'catalogue.name', 'catalogue.unit', 'catalogue.category_id']);
+        $this->save($admin, "/admin/products/$item->id", ['name' => $item->name, 'unit' => $item->unit, 'category_id' => $item->category_id, 'active' => 1, 'per_order' => 1])->assertOk();
+        $this->assertTrue($this->owner()->table('products')->where('id', $one->rice)->value('per_order'));
+        $this->assertSame('6 কেজি', Packets::size('2 কেজি', 3));
+        $this->assertSame('1500 গ্রাম', Packets::size('500 গ্রাম', 3));
+        $this->assertSame('2 × আধা কেজি', Packets::size('আধা কেজি', 2));
+
+        // On the road, the delivery man reads which packet is this order's.
+        $this->phoneOrder($one, [$one->rice => 3], 23000)->assertOk();
+        $order = $this->owner()->table('orders')->sole();
+        $this->save($one->owner, '/partner/dispatch', ['date' => now()->toDateString(), 'slot_id' => $one->afternoon, 'area_ids' => [$one->area],
+            'delivery_man_id' => $one->man->id, 'opening_cash' => '0', 'seen_count' => 1, 'seen_total' => $order->total])->assertOk();
+        $trip = $this->owner()->table('trips')->value('id');
+        $this->owner()->table('trips')->where('id', $trip)->update(['stage' => 'delivering']);
+        $this->owner()->table('orders')->where('id', $order->id)->update(['status' => 'out_for_delivery']);
+        $this->actingAs($one->man)->get("/trip/$trip/orders/$order->id")->assertOk()->assertSee(t('packets.no', ['n' => 1]));
     }
 
     public function test_logout_is_on_the_settings_page_of_every_panel(): void

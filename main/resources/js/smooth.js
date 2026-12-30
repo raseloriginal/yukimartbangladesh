@@ -49,6 +49,30 @@ document.addEventListener('click', (event) => {
     pressed = null;
 });
 
+// On a phone a sheet is pulled down by its top to close it.
+let pull = null;
+document.addEventListener('pointerdown', (event) => {
+    const box = event.target.closest?.('[data-grip]')?.closest('dialog');
+    if (!box || box.hasAttribute('data-stay') || event.target.closest('button') || matchMedia('(width >= 1024px)').matches) return;
+    pull = { box, from: event.clientY, by: 0, id: event.pointerId };
+    box.style.transition = 'none';
+});
+document.addEventListener('pointermove', (event) => {
+    if (event.pointerId !== pull?.id) return;
+    pull.by = Math.max(0, event.clientY - pull.from);
+    pull.box.style.translate = `0 ${pull.by}px`;
+});
+const letGo = (event) => {
+    if (event.pointerId !== pull?.id) return;
+    const { box, by } = pull;
+    pull = null;
+    box.style.transition = '';
+    box.style.translate = '';
+    if (event.type === 'pointerup' && by > 90 && !box.querySelector('form[data-busy]')) box.close();
+};
+document.addEventListener('pointerup', letGo);
+document.addEventListener('pointercancel', letGo);
+
 // A form that opens from the bottom stays above the keyboard.
 const view = window.visualViewport;
 const lift = () => {

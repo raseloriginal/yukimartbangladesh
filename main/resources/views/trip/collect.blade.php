@@ -18,6 +18,11 @@
             <x-needed :goods="$left" :$products />
             @if (! $points->contains('needed', true))<p>{{ t('collect.nobody_has') }}</p>@endif
         @endif
+        @if ($packets->isNotEmpty())
+            <h2 class="text-[20px]">{{ t('packets.title') }}</h2>
+            <p>{{ t('packets.help') }}</p>
+            @foreach ($packets as $id => $list)<x-packets :$trip :product="$products[$id]" :packets="$list" />@endforeach
+        @endif
     </section>
     <x-slot:footer>
         @if ($left->isNotEmpty())
@@ -43,6 +48,7 @@
                                     @if ($row->saved)<div class="text-[14px] text-slate">{{ t('collect.got', ['n' => $row->saved]) }}</div>@endif</div>
                                 @if ($goods[$row->id]->remaining())<div class="rounded-box border border-marigold bg-marigold-light px-3 py-1 text-center text-[14px]">{{ t('collect.needed') }}<b class="block text-[22px] leading-tight">{{ t('count', ['n' => $goods[$row->id]->remaining()]) }}</b></div>@endif
                             </div>
+                            @if (isset($packets[$row->id]))<x-packets :$trip :$product :packets="$packets[$row->id]" />@endif
                             @if ($row->extra)<p class="flex gap-2 font-semibold"><x-icon name="alert" class="mt-0.5" />{{ t('collect.extra', ['n' => $row->extra]) }}</p>@endif
                             <div class="flex items-center justify-between gap-3"><b>{{ t('collect.how_many') }}</b><x-stepper name="quantity[{{ $row->id }}]" :value="$row->saved + $row->room - $row->extra" :max="$row->saved + $row->room" :label="$product->name" /></div>
                             <x-error for="quantity[{{ $row->id }}]" />

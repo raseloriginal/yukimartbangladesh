@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\Trip;
 use App\Services\DeliveryService;
+use App\Services\Packets;
 use App\Services\SettlementService;
 use App\Services\TripGoods;
 use App\Services\TripProduct;
@@ -56,7 +57,7 @@ class TripController extends Controller
             return $rows->isEmpty() ? null : (object) ['point' => $point, 'rows' => $rows, 'needed' => $rows->contains(fn ($r) => $r->room > 0), 'extra' => $rows->contains(fn ($r) => $r->extra > 0)];
         })->filter()->values();
 
-        return view('trip.collect', ['trip' => $trip, 'goods' => $goods, 'points' => $points, 'products' => $this->products($goods)]);
+        return view('trip.collect', ['trip' => $trip, 'goods' => $goods, 'points' => $points, 'products' => $this->products($goods), 'packets' => Packets::of($trip)]);
     }
 
     public function saveCollected(Request $request, int $id, int $point)
@@ -132,7 +133,10 @@ class TripController extends Controller
         $trip = $this->open($id, 'delivering');
         $order = $this->findOrder($trip, $order);
 
-        return view('trip.order', ['trip' => $trip, 'order' => $order, 'ask' => DeliveryService::toCollect($order),
+        // Product id => the number written on this order's packet.
+        $packets = Packets::of($trip)->map(fn ($rows) => $rows->firstWhere('order_id', $order->id)?->no)->filter();
+
+        return view('trip.order', ['trip' => $trip, 'order' => $order, 'packets' => $packets, 'ask' => DeliveryService::toCollect($order),
             'paid' => (int) DB::table('order_payments')->where('order_id', $order->id)->sum('amount')]);
     }
 

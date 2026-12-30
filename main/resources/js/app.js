@@ -9,6 +9,7 @@ import './amount';
 import './live';
 import './areas';
 import './assign';
+import './packets';
 import './pwa';
 import { $, $$, T } from './util';
 

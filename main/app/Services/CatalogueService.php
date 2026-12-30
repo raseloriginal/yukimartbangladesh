@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
 /** The admin's product list, and which partner sells what. Prices belong to the partner. */
 class CatalogueService
 {
-    /** @param  array{name: string, unit: string, category_id: ?int, new_category: ?string, active: bool}  $input */
+    /** @param  array{name: string, unit: string, category_id: ?int, new_category: ?string, active: bool, per_order: bool}  $input */
     public function save(?int $id, string $key, array $input, ?UploadedFile $photo): int
     {
         $path = $photo ? $this->storePhoto($photo) : null;
@@ -30,6 +30,7 @@ class CatalogueService
                     'unit' => $input['unit'],
                     'category_id' => $input['new_category'] ? Category::firstOrCreate(['name' => $input['new_category']])->id : $input['category_id'],
                     'active' => $input['active'],
+                    'per_order' => $input['per_order'],
                     ...($path ? ['photo' => $path] : []),
                 ])->save();
 

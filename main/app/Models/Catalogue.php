@@ -10,7 +10,7 @@ class Catalogue extends Model
 {
     protected $table = 'catalogue';
 
-    protected $casts = ['active' => 'boolean'];
+    protected $casts = ['active' => 'boolean', 'per_order' => 'boolean'];
 
     public function category(): BelongsTo
     {

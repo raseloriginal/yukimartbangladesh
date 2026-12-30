@@ -38,6 +38,7 @@ class CatalogueController extends Controller
             'category_id' => $request->integer('category_id') ?: null,
             'new_category' => $request->filled('new_category') ? trim($request->new_category) : null,
             'active' => $id === null || $request->boolean('active'),
+            'per_order' => $request->boolean('per_order'),
         ], $request->file('photo'));
 
         return $this->done(t('products.saved'), route('admin.products'));

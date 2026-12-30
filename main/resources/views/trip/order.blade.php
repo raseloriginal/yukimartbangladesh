@@ -12,7 +12,7 @@
     @endif
     <div class="border-t border-line">
         @foreach ($order->items as $item)
-            <div class="flex items-center gap-3 border-b border-line py-3"><x-photo :product="$item->product" size="size-16" /><span class="flex-1 text-[18px]"><b>{{ $item->product->name }}</b> {{ $item->product->unit }}@if ($item->taken !== null && $item->taken < $item->quantity)<span class="block text-[14px]">{{ t('door.was', ['n' => $item->quantity]) }}</span>@endif</span><b class="text-[30px]">{{ t('count', ['n' => $item->taken ?? $item->quantity]) }}</b></div>
+            <div class="flex items-center gap-3 border-b border-line py-3"><x-photo :product="$item->product" size="size-16" /><span class="flex-1 text-[18px]"><b>{{ $item->product->name }}</b> {{ $item->product->unit }}@if (isset($packets[$item->product_id]))<span class="mt-0.5 block w-max rounded-box border border-marigold bg-marigold-light px-2 text-[15px] font-bold">{{ t('packets.no', ['n' => $packets[$item->product_id]]) }}</span>@endif @if ($item->taken !== null && $item->taken < $item->quantity)<span class="block text-[14px]">{{ t('door.was', ['n' => $item->quantity]) }}</span>@endif</span><b class="text-[30px]">{{ t('count', ['n' => $item->taken ?? $item->quantity]) }}</b></div>
         @endforeach
     </div>
     @if ($order->status === 'cancelled')

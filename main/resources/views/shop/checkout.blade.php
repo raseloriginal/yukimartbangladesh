@@ -1,6 +1,13 @@
 <x-trip-page :title="t('shop.checkout')" :back="route('shop.bag')" entry="shop">
     <form id="checkout" data-shop="checkout" data-ajax data-busy-text="sending" data-offline-text="offline_order" method="post" action="{{ route('shop.checkout') }}" class="flex flex-col gap-7" novalidate>
-        <section class="flex flex-col gap-3"><h2 class="text-[20px]">{{ t('shop.you') }}</h2>
+        <section data-me hidden class="card flex flex-col gap-2 p-4">
+            <div class="flex items-center justify-between gap-3"><h2 class="text-[18px]">{{ t('shop.me') }}</h2><button type="button" data-me-change class="min-h-11 flex-none px-2 font-semibold text-pond underline">{{ t('change') }}</button></div>
+            <p><b data-me-name></b>, <span data-me-phone></span></p>
+            <p data-me-address></p>
+            <p data-me-pin class="flex items-center gap-1.5 text-[14px] font-semibold text-green"><x-icon name="check-circle" />{{ t('shop.here_done') }}</p>
+            <button type="button" data-me-forget class="min-h-11 self-start text-[14px] font-semibold text-slate underline">{{ t('shop.me_forget') }}</button>
+        </section>
+        <section data-you class="flex flex-col gap-3"><h2 class="text-[20px]">{{ t('shop.you') }}</h2>
             <x-field name="name" :label="t('shop.name')" autocomplete="name" maxlength="100" />
             <x-field name="phone" type="tel" :label="t('shop.phone')" inputmode="tel" autocomplete="tel" />
         </section>
@@ -10,6 +17,7 @@
                 <x-error for="area_id" /></fieldset>
             <div data-other hidden class="flex flex-col gap-3"><x-field name="area_name" :label="t('shop.area_name')" :placeholder="t('shop.area_name_hint')" maxlength="100" />
                 <p class="flex gap-2 rounded-box border border-line bg-white px-4 py-3"><x-icon name="phone" class="mt-0.5 text-pond" />{{ t('shop.other_help') }}</p></div>
+            <div data-place class="flex flex-col gap-3">
             <x-field name="address" :label="t('shop.address')" autocomplete="street-address" maxlength="300" />
             <x-field name="landmark" :label="t('shop.landmark')" :placeholder="t('shop.landmark_hint')" maxlength="300" />
             <input type="hidden" name="lat"><input type="hidden" name="lng">
@@ -17,6 +25,7 @@
             <p data-here-done hidden class="flex flex-wrap items-center justify-between gap-2"><b class="flex items-center gap-2 text-green"><x-icon name="check-circle" size="22" />{{ t('shop.here_done') }}</b><button type="button" data-here-undo class="min-h-11 font-semibold text-pond underline">{{ t('shop.here_undo') }}</button></p>
             <x-error for="lat" />
             <p data-here-help class="text-[14px] text-slate">{{ t('shop.here_help') }}</p>
+            </div>
         </section>
         <section class="flex flex-col gap-3"><h2 class="text-[20px]">{{ t('shop.when') }}</h2>
             <p data-slots-note></p>
