@@ -4,6 +4,7 @@
             <div class="flex items-center justify-between gap-3"><h2 class="text-[18px]">{{ t('shop.me') }}</h2><button type="button" data-me-change class="min-h-11 flex-none px-2 font-semibold text-pond underline">{{ t('change') }}</button></div>
             <p><b data-me-name></b>, <span data-me-phone></span></p>
             <p data-me-address></p>
+            <p data-me-area class="flex items-center gap-1.5 text-[14px] text-slate"><x-icon name="locate" size="16" /><span></span></p>
             <p data-me-pin class="flex items-center gap-1.5 text-[14px] font-semibold text-green"><x-icon name="check-circle" />{{ t('shop.here_done') }}</p>
             <button type="button" data-me-forget class="min-h-11 self-start text-[14px] font-semibold text-slate underline">{{ t('shop.me_forget') }}</button>
         </section>
@@ -11,8 +12,10 @@
             <x-field name="name" :label="t('shop.name')" autocomplete="name" maxlength="100" />
             <x-field name="phone" type="tel" :label="t('shop.phone')" inputmode="tel" autocomplete="tel" />
         </section>
-        <section class="flex flex-col gap-3"><h2 class="text-[20px]">{{ t('shop.where') }}</h2>
-            <fieldset class="flex flex-col gap-1"><legend class="label mb-1">{{ t('shop.area') }}</legend>
+        <section data-where class="flex flex-col gap-3"><h2 class="text-[20px]">{{ t('shop.where') }}</h2>
+            {{-- The area was chosen on the way in, so it is only told, not asked again. --}}
+            <p data-area-line hidden class="flex items-center justify-between gap-3 rounded-box border border-line bg-white py-1 pr-2 pl-4"><span class="flex min-w-0 items-center gap-2"><x-icon name="locate" size="18" class="flex-none text-pond" /><b data-area-text class="truncate"></b></span><button type="button" data-area-change class="min-h-11 flex-none px-2 font-semibold text-pond underline">{{ t('change') }}</button></p>
+            <fieldset data-area-pick class="flex flex-col gap-1"><legend class="label mb-1">{{ t('shop.area') }}</legend>
                 <div class="grid grid-cols-2 gap-2">@foreach ($areas as $area)<x-choice name="area_id" :value="$area->id" :label="$area->name"  />@endforeach<x-choice name="area_id" value="0" :label="t('shop.other_area')" /></div>
                 <x-error for="area_id" /></fieldset>
             <div data-other hidden class="flex flex-col gap-3"><x-field name="area_name" :label="t('shop.area_name')" :placeholder="t('shop.area_name_hint')" maxlength="100" />

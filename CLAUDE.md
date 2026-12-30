@@ -82,7 +82,7 @@ First-time setup is in `README.md`.
 - Log out is only on each panel's settings page (`components/account.blade.php`); every panel has a সেটিংস entry.
 - On a phone the shop's bag opens as a sheet over the products (`shop/_bag.blade.php`, also used by `/bag`). Lines are rewritten in place; coming back with the back button re-reads the bag without reloading (checkout still reloads).
 - A product ticked "per order" (`catalogue.per_order`, copied to `products`) is weighed out in one packet for each order. `Packets.php` numbers them by order number; the delivery man sees the list when collecting and the packet number at the door. Money and stock rules do not change.
-- The shop keeps the last customer's name, phone, address and pin on that phone (`localStorage`, key `me`), never by IP and never on the server for this. Checkout shows them in one card with change and forget. The half-typed checkout itself stays per tab.
+- The shop keeps the last customer's name, phone, address and pin on that phone (`localStorage`, key `me`), never by IP and never on the server for this. Checkout shows them in one card with change and forget. The half-typed checkout itself stays per tab. Checkout does not ask the area again: it is told in one line (or in that card) and the list opens only on change.
 - Install: the button and the card show only when the browser offers a one-tap install (`pwa.js`); no written instructions.
 - The service worker keeps only scripts, fonts and pictures. Never let it keep a page: pages hold names and amounts.
 - A trip takes one or more areas of one day and slot (`area_ids`). `trips.area_id` is only the first; show `trips.area_names`, and an order's own area for each stop.

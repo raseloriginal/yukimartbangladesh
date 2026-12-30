@@ -362,9 +362,25 @@ function start(config) {
         // Someone who ordered before sees their details in one card, and opens the boxes only to change them.
         const card = $('[data-me]');
         const boxes = [$('[data-you]'), $('[data-place]')];
+        let asked = false; // the person opened the list of areas, or it has to be seen
+        const areaName = () => $(`input[name=area_id][value="${area}"]`, form)?.closest('label').textContent.trim() ?? '';
+        const showArea = () => {
+            const known = area !== null && !asked;
+            $('[data-area-pick]').hidden = known;
+            $('[data-area-line]').hidden = !known || !card.hidden;
+            $('[data-area-text]').textContent = areaName();
+            $('[data-me-area] span').textContent = areaName();
+            // With everything in the card, nothing is left to ask here. "অন্য এলাকা" still needs its name.
+            $('[data-where]').hidden = !card.hidden && known && area !== 0;
+        };
+        const askArea = () => {
+            asked = true;
+            showArea();
+        };
         const fold = (on) => {
             card.hidden = !on;
             boxes.forEach((part) => { part.hidden = on; });
+            showArea();
         };
         const same = kept && ['name', 'phone', 'address', 'landmark', 'lat', 'lng'].every((name) => field[name].value === (kept[name] ?? ''));
         if (same && kept.name && kept.phone && kept.address) {
@@ -374,7 +390,9 @@ function start(config) {
             $('[data-me-pin]').hidden = !kept.lat;
             fold(true);
         }
-        $('[data-me-change]').addEventListener('click', () => { fold(false); field.name.focus(); });
+        showArea();
+        $('[data-me-change]').addEventListener('click', () => { asked = true; fold(false); field.name.focus(); });
+        $('[data-area-change]').addEventListener('click', () => { askArea(); $('input[name=area_id]:checked', form)?.focus(); });
         $('[data-me-forget]').addEventListener('click', () => {
             meBox.set(null);
             ['name', 'phone', 'address', 'landmark', 'lat', 'lng'].forEach((name) => { field[name].value = ''; });
@@ -398,6 +416,7 @@ function start(config) {
                 if (name) code.value = name;
             }
             remember();
+            if (event.target.name === 'area_id') showArea();
         });
         form.addEventListener('input', remember);
 
@@ -491,6 +510,7 @@ function start(config) {
         form.addEventListener('form:failed', ({ detail }) => {
             // Something in a folded box is refused: open the boxes, or the message cannot be seen.
             if (Object.keys(detail.errors ?? {}).some((name) => typed.includes(name))) fold(false);
+            if (detail.errors?.area_id) askArea();
             const news = detail.data;
             if (detail.errors?.slot && news?.slots?.length) askSlot(news.slots);
             else closed.close();
