@@ -1,7 +1,8 @@
 <x-base :title="t('app')" entry="shop">
 {{-- data-view: "home", or "list" while a category or a search is open. On a phone the list has a smaller header. --}}
 <div data-shop="home" data-view="home" class="group/shop flex min-h-dvh flex-col">
-    <header class="sticky top-0 z-30 bg-pond text-white lg:static">
+    {{-- On a phone the logo and area scroll away; the search stays. --}}
+    <header class="sticky top-0 z-30 bg-pond text-white max-lg:group-data-[view=home]/shop:top-[-88px] lg:static">
         <div class="mx-auto flex w-full max-w-[1312px] flex-wrap items-center gap-x-2 gap-y-3 px-4 py-3 max-lg:group-data-[view=list]/shop:pl-1 lg:gap-x-8 lg:px-6 lg:py-4">
             <a href="{{ route('shop') }}" data-home aria-label="{{ t('shop.back_home') }}" class="hidden size-12 flex-none items-center justify-center max-lg:group-data-[view=list]/shop:flex"><x-icon name="back" size="26" width="2.5" /></a>
             <div class="min-w-0 flex-1 basis-[calc(100%-60px)] max-lg:group-data-[view=list]/shop:hidden lg:flex-none lg:basis-auto">
@@ -30,10 +31,10 @@
             @if ($products->isEmpty())
                 <div class="p-4 lg:p-0"><x-empty :title="t('shop.no_products')" :help="t('shop.no_products_help')"><a data-call hidden href="tel:" class="btn btn-2"><x-icon name="phone" size="24" /><span>{{ t('call') }}: <span data-phone></span></span></a></x-empty></div>
             @else
-                <nav aria-label="{{ t('shop.categories') }}" class="noscroll flex gap-2 overflow-x-auto px-4 pt-3 pb-1 lg:flex-wrap lg:gap-2.5 lg:overflow-visible lg:p-0">
+                <nav aria-label="{{ t('shop.categories') }}" class="noscroll sticky top-[72px] z-20 flex gap-2 overflow-x-auto bg-mist px-4 py-2 lg:static lg:flex-wrap lg:gap-2.5 lg:overflow-visible lg:p-0">
                     @foreach ($categories as $category)
-                        <button type="button" data-category="{{ $category->id }}" aria-pressed="false" class="flex w-[86px] flex-none flex-col items-center gap-0.5 rounded-box border-2 border-line bg-white px-1 pt-1.5 pb-1 aria-pressed:border-pond aria-pressed:text-pond lg:h-14 lg:w-auto lg:flex-row lg:gap-1.5 lg:py-0 lg:pr-4 lg:pl-2">
-                            <x-photo :product="$category->picture" size="size-11" /><span class="w-full text-[14px] leading-snug font-semibold break-words lg:text-[15px] lg:whitespace-nowrap">{{ $category->name }}</span>
+                        <button type="button" data-category="{{ $category->id }}" aria-pressed="false" class="flex h-12 flex-none items-center gap-1.5 rounded-box border-2 border-line bg-white pr-3.5 pl-1.5 aria-pressed:border-pond aria-pressed:bg-pond-light aria-pressed:text-pond lg:h-14 lg:pr-4 lg:pl-2">
+                            <x-photo :product="$category->picture" size="size-9" /><span class="text-[15px] leading-snug font-semibold whitespace-nowrap">{{ $category->name }}</span>
                         </button>
                     @endforeach
                 </nav>
@@ -84,6 +85,13 @@
     </a>
 </div>
 <template id="aside-line"><div class="flex"><div class="min-w-0 flex-1 px-4 py-2.5"><b class="font-semibold" data-put="name"></b><div class="text-slate" data-put="detail"></div></div><span class="w-[116px] flex-none border-l border-line px-4 py-2.5 text-right font-semibold" data-put="sum"></span></div></template>
+{{-- On a phone the bag opens over the products, so nothing else loads and the place in the list stays. --}}
+<x-dialog id="bag-sheet" :title="t('shop.bag')">
+    <div data-filled hidden class="flex flex-col gap-4">
+        @include('shop._bag')
+        <a data-go hidden href="{{ route('shop.checkout') }}" class="btn sticky bottom-0 min-h-13 flex-none text-[18px]">{{ t('shop.go') }}</a>
+    </div>
+</x-dialog>
 <x-dialog id="ask-area" :title="t('shop.ask_title')">
     <div class="flex flex-col gap-4">
         <p>{{ t('shop.ask_help') }}</p>

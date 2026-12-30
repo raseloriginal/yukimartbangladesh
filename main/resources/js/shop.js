@@ -8,8 +8,6 @@ const page = $('[data-shop]');
 const data = $('#shop-config');
 if (data) start(JSON.parse(data.textContent));
 
-// Coming back with the phone's back button: read the bag again.
-window.addEventListener('pageshow', (event) => { if (event.persisted) location.reload(); });
 
 /** Storage can be full or switched off; then the page still works until it is closed. */
 function box(store, name) {
@@ -31,7 +29,8 @@ function start(config) {
     const areaBox = box(() => localStorage, 'area');
     const draftBox = box(() => sessionStorage, 'checkout'); // only this tab: a phone may be shared
 
-    const saved = Object.entries(bagBox.get() ?? {}).map(([id, n]) => [Number(id), Number(n)]);
+    const read = () => Object.entries(bagBox.get() ?? {}).map(([id, n]) => [Number(id), Number(n)]);
+    const saved = read();
     const bag = new Map(saved.filter(([id, n]) => products.has(id) && n > 0));
     const keep = () => bagBox.set(Object.fromEntries(bag));
     if (bag.size < saved.length) {
@@ -45,7 +44,8 @@ function start(config) {
 
     let coupon = null;
     /** The chosen area's id. 0: "my area is not in the list". null: not chosen yet. */
-    let area = areaBox.get() === 0 ? 0 : config.areas.find((a) => a.id === areaBox.get())?.id ?? null;
+    const keptArea = () => (areaBox.get() === 0 ? 0 : config.areas.find((a) => a.id === areaBox.get())?.id ?? null);
+    let area = keptArea();
     /** Whoever serves the chosen area: prices, times and phone. Null without one. */
     const shop = () => (area ? config.shops[config.areas.find((a) => a.id === area).shop] : null);
     const areaCost = () => (area ? config.areas.find((a) => a.id === area).cost : null);
@@ -97,8 +97,28 @@ function start(config) {
     if (kind === 'checkout') checkout();
     draw();
 
+    // Coming back with the phone's back button: the bag may have changed on another page.
+    window.addEventListener('pageshow', (event) => {
+        if (!event.persisted) return;
+        if (kind === 'checkout') return location.reload(); // the order may be placed already
+        bag.clear();
+        read().forEach(([id, n]) => { if (products.has(id) && n > 0) bag.set(id, n); });
+        area = keptArea();
+        draw();
+    });
+
     function home() {
         const askArea = areaPopup();
+
+        // The bag's bar opens the sheet; a computer has the list beside the products.
+        const sheet = $('#bag-sheet');
+        bagList(sheet);
+        $('[data-bar]').addEventListener('click', (event) => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+            event.preventDefault();
+            sheet.showModal();
+        });
+        drawers.push(() => { if (sheet.open && !bag.size) sheet.close(); });
 
         const cards = $$('[data-product]').map((el) => ({ el, id: Number(el.dataset.product), of: el.dataset.of, name: plain($('[data-name]', el).textContent) }));
         page.addEventListener('click', (event) => {
@@ -108,6 +128,8 @@ function start(config) {
             const id = Number(card.dataset.product);
             if (area === null && 'add' in button.dataset) return askArea(id);
             put(id, 'add' in button.dataset ? 1 : -1);
+            bump($('[data-quantity]', card));
+            bump($('[data-bag-count]'));
             // The pressed button may be hidden now: keep the keyboard in the same place.
             if (!button.offsetParent) $$('[data-add]', card).find((b) => b.offsetParent)?.focus();
         });
@@ -126,7 +148,7 @@ function start(config) {
                 $('[data-quantity]', el).textContent = n;
             });
             $('[data-bag-count]').textContent = text('bag_count', { n: lines().reduce((sum, l) => sum + l.quantity, 0) });
-            $('[data-lines]').replaceChildren(...everything().map((l) => clone('aside-line', {
+            $('aside [data-lines]').replaceChildren(...everything().map((l) => clone('aside-line', {
                 name: `${l.name} ${l.unit}`, detail: l.price === null ? whyNot() : text('line', { n: l.quantity, price: priceText(l) }), sum: l.price === null ? '—' : taka(l.price * l.quantity),
             })));
         });
@@ -172,6 +194,7 @@ function start(config) {
             filter();
         };
         buttons.forEach((b) => b.addEventListener('click', () => {
+            b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
             if (b.getAttribute('aria-pressed') === 'true') return goHome();
             go({ cat: b.dataset.category });
             window.scrollTo(0, 0);
@@ -198,6 +221,7 @@ function start(config) {
             picks.forEach((b) => { b.hidden = b.dataset.pickArea !== '0' && !plain(b.textContent).includes(q); });
         });
         mark();
+        drawers.push(mark);
         const dialog = $('#ask-area');
         const boundaries = Object.entries(JSON.parse($('#shop-boundaries').textContent));
         const button = $('[data-locate]', dialog);
@@ -256,33 +280,46 @@ function start(config) {
     }
 
     function bagPage() {
-        const list = $('[data-lines]');
+        bagList(page);
+    }
+
+    /** The lines of the bag inside this box. A line that stays is only rewritten, so pictures do not blink. */
+    function bagList(root) {
+        const list = $('[data-bag-lines]', root);
         list.addEventListener('click', (event) => {
             const button = event.target.closest('[data-add], [data-less]');
             if (!button) return;
-            const { id } = button.closest('[data-line]').dataset;
-            const which = 'add' in button.dataset ? '[data-add]' : '[data-less]';
-            put(Number(id), which === '[data-add]' ? 1 : -1);
-            $(`[data-line][data-id="${id}"] ${which}`)?.focus();
+            const row = button.closest('[data-line]');
+            put(Number(row.dataset.id), 'add' in button.dataset ? 1 : -1);
+            bump($('[data-put=quantity]', row));
         });
+        const make = (l) => {
+            const row = clone('bag-line', { name: `${l.name} ${l.unit}`, each: '', quantity: '', sum: '' });
+            row.dataset.line = '';
+            row.dataset.id = l.id;
+            if (l.photo) $('[data-photo]', row).replaceWith(Object.assign(new Image(), { src: l.photo, alt: '', className: $('[data-photo]', row).className }));
+            $('[data-add]', row).setAttribute('aria-label', text('add', { name: l.name }));
+            $('[data-less]', row).setAttribute('aria-label', text('less', { name: l.name }));
+            return row;
+        };
         drawers.push((t, hint) => {
-            list.replaceChildren(...everything().map((l) => {
+            const old = new Map($$('[data-line]', list).map((row) => [Number(row.dataset.id), row]));
+            everything().forEach((l, i) => {
+                const row = old.get(l.id) ?? make(l);
+                old.delete(l.id);
                 const can = l.price !== null;
-                const row = clone('bag-line', { name: `${l.name} ${l.unit}`, each: can ? text('each', { price: priceText(l) }) : '', quantity: l.quantity, sum: can ? taka(l.price * l.quantity) : '—' });
+                const values = { each: can ? text('each', { price: priceText(l) }) : '', quantity: l.quantity, sum: can ? taka(l.price * l.quantity) : '—' };
+                Object.entries(values).forEach(([name, value]) => { $(`[data-put=${name}]`, row).textContent = value; });
                 $('[data-no]', row).hidden = can;
                 $('[data-no] span', row).textContent = text('left_out', { why: whyNot() });
-                row.dataset.line = '';
-                row.dataset.id = l.id;
-                if (l.photo) $('[data-photo]', row).replaceWith(Object.assign(new Image(), { src: l.photo, alt: '', className: $('[data-photo]', row).className }));
-                $('[data-add]', row).setAttribute('aria-label', text('add', { name: l.name }));
-                $('[data-less]', row).setAttribute('aria-label', text('less', { name: l.name }));
-                return row;
-            }));
-            $('[data-progress]').hidden = !hint;
+                if (list.children[i] !== row) list.insertBefore(row, list.children[i] ?? null);
+            });
+            old.forEach((row) => row.remove());
+            $('[data-progress]', root).hidden = !hint;
             if (!hint) return;
-            $('[data-progress-bar]').style.width = `${Math.min(100, (t.subtotal * 100) / freeMin())}%`;
-            $('[data-taken]').textContent = text('taken', { goods: taka(t.subtotal) });
-            $('[data-free-at]').textContent = text('free_at', { min: taka(freeMin()) });
+            $('[data-progress-bar]', root).style.width = `${Math.min(100, (t.subtotal * 100) / freeMin())}%`;
+            $('[data-taken]', root).textContent = text('taken', { goods: taka(t.subtotal) });
+            $('[data-free-at]', root).textContent = text('free_at', { min: taka(freeMin()) });
         });
     }
 
@@ -472,6 +509,12 @@ function start(config) {
             $('[data-coupon-text]').textContent = coupon ? text('coupon_on', { amount: taka(t.discount) }) : '';
         });
     }
+}
+
+/** A number that changed jumps once. */
+function bump(el) {
+    if (!matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
+    el?.animate([{ scale: 1.35 }, { scale: 1 }], { duration: 220, easing: 'ease-out' });
 }
 
 /** A short message at the bottom that goes away by itself. */

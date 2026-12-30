@@ -80,6 +80,7 @@ First-time setup is in `README.md`.
 - Each area has its own center (`areas.center_lat/lng`), where its delivery man collects the goods. Only the admin sets it, first when drawing a new area. The area page shows the straight-line distance from it to the farthest corner.
 - A partner has an office pin (`partners.office_lat/lng`), asked for when the admin adds them. Only the admin sets it.
 - Log out is only on each panel's settings page (`components/account.blade.php`); every panel has a সেটিংস entry.
+- On a phone the shop's bag opens as a sheet over the products (`shop/_bag.blade.php`, also used by `/bag`). Lines are rewritten in place; coming back with the back button re-reads the bag without reloading (checkout still reloads).
 - The service worker keeps only scripts, fonts and pictures. Never let it keep a page: pages hold names and amounts.
 - A trip takes one or more areas of one day and slot (`area_ids`). `trips.area_id` is only the first; show `trips.area_names`, and an order's own area for each stop.
 - Links are fetched when a finger touches them (speculation rules in `base.blade.php`), so a GET must never change anything. `DropPrefetched` throws fetched pages away after every save.
