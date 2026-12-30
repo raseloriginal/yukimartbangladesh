@@ -68,6 +68,7 @@
             </section>
             <x-error />
         </form>
+        <x-account class="lg:col-span-2" />
     </main>
     <x-slot:footer><x-footer><button form="costs" class="btn max-lg:w-full">{{ t('save') }}</button></x-footer></x-slot:footer>
     <x-slot:dialogs>

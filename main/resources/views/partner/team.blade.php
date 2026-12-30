@@ -1,6 +1,7 @@
 <x-panel :title="t('team.title')" section="settings" page="team">
     <x-slot:action><button type="button" data-open="person" data-action="{{ route('team.add') }}" class="btn">{{ t('team.add') }}</button></x-slot:action>
     <main class="flex flex-col gap-6 p-4 lg:px-8 lg:py-4">
+        <x-account class="order-last" />
         @foreach (array_filter(['delivery_men' => $deliveryMen, 'staff' => $staff], fn ($people, $group) => $group === 'delivery_men' || $people->isNotEmpty(), ARRAY_FILTER_USE_BOTH) as $group => $people)
             <section class="flex flex-col gap-2.5">
                 <h2>{{ t('team.'.$group) }}</h2>

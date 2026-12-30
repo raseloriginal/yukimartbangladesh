@@ -63,7 +63,7 @@ Route::prefix('partner')->middleware(['auth', 'role:partner,staff'])->group(func
     Route::post('orders/{id}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
     Route::post('orders/{id}/slot', [OrderController::class, 'slot'])->name('orders.slot');
     Route::post('orders/{id}/save-address', [OrderController::class, 'saveAddress'])->name('orders.save-address');
-
+    Route::view('account', 'account')->name('account');
     Route::get('customers/lookup', [CustomerController::class, 'lookup'])->name('customers.lookup');
     Route::get('customers', [CustomerController::class, 'index'])->name('customers');
     Route::get('customers/{id}', [CustomerController::class, 'index'])->name('customers.show');
@@ -120,6 +120,7 @@ Route::prefix('partner')->middleware(['auth', 'role:partner'])->group(function (
 // Delivery man: his own trips.
 Route::prefix('trip')->middleware(['auth', 'role:delivery_man'])->controller(MyTripController::class)->group(function () {
     Route::get('/', 'mine')->name('trips.mine');
+    Route::view('account', 'account')->name('trip.account');
     Route::prefix('{id}')->name('trip.')->group(function () {
         Route::get('collect', 'collect')->name('collect');
         Route::post('collect/{point}', 'saveCollected')->name('collect.save');
@@ -149,6 +150,7 @@ Route::prefix('supplier')->middleware(['auth', 'role:supplier'])->controller(Sup
     Route::get('/', 'home');
     Route::get('history', 'history')->name('.history');
     Route::get('products', 'products')->name('.products');
+    Route::view('account', 'account')->name('.account');
 });
 
 // Super Admin: products, who sells what, partners, areas, and orders nobody serves yet.
@@ -162,6 +164,7 @@ Route::prefix('admin')->middleware(['auth', 'role:admin'])->controller(AdminCont
     Route::post('areas/{id?}', 'saveArea')->name('areas.save');
     Route::post('areas/{id}/delete', 'deleteArea')->name('areas.delete');
     Route::get('requests', 'requests')->name('requests');
+    Route::view('account', 'account')->name('account');
     Route::post('requests/{id}/give', 'giveRequest')->name('requests.give');
     Route::post('requests/{id}/cancel', 'cancelRequest')->name('requests.cancel');
 });

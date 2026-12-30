@@ -14,12 +14,14 @@
         'orders' => ['list', 'orders', []],
         'customers' => ['user', 'customers', []],
         'dispatch' => ['truck', 'dispatch', []],
+        'settings' => ['gear', 'account', []],
     ],
         'admin' => [
             'partners' => ['user', 'admin.partners', []],
             'catalogue' => ['tag', 'admin.products', ['admin.products' => 'product', 'admin.assign' => 'assign']],
             'areas' => ['arrow', 'admin.areas', []],
             'requests' => ['list', 'admin.requests', []],
+            'settings' => ['gear', 'admin.account', []],
         ],
     };
     if ($user->role === 'staff') {
@@ -53,11 +55,6 @@
                 @endif
             @endforeach
         </nav>
-        <form method="post" action="{{ route('logout') }}" class="mt-auto px-3 pt-4">
-            @csrf
-            <div class="text-slate">{{ $user->name }}</div>
-            <button class="min-h-10 font-semibold text-pond">{{ t('logout') }}</button>
-        </form>
     </aside>
 
     <div class="flex min-h-dvh min-w-0 flex-1 flex-col pb-16 lg:pb-0">
@@ -84,11 +81,6 @@
 
         {{ $slot }}
 
-        <form method="post" action="{{ route('logout') }}" class="mt-auto flex items-center justify-between gap-3 px-4 py-3 lg:hidden">
-            @csrf
-            <span class="text-slate">{{ $user->name }}</span>
-            <button class="min-h-10 px-1 font-semibold text-pond">{{ t('logout') }}</button>
-        </form>
         {{ $footer ?? '' }}
     </div>
 </div>

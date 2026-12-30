@@ -8,15 +8,10 @@
         <a href="tel:{{ $user->partner->phone }}" aria-label="{{ t('call') }}" class="btn btn-2 btn-icon h-14 w-14"><x-icon name="phone" size="24" /></a>
     </header>
     <main class="flex flex-1 flex-col gap-5 px-4 py-5">{{ $slot }}</main>
-    <form method="post" action="{{ route('logout') }}" class="flex items-center justify-between gap-3 px-4 py-3">
-        @csrf
-        <span class="text-slate">{{ phone_label($user->phone) }}</span>
-        <button class="min-h-11 px-1 font-semibold text-pond">{{ t('logout') }}</button>
-    </form>
     <nav aria-label="{{ t('nav.main') }}" class="sticky bottom-0 z-[900] flex h-[68px] flex-none border-t border-line bg-white">
-        @foreach (['home' => ['cash', 'supplier'], 'history' => ['list', 'supplier.history'], 'products' => ['tag', 'supplier.products']] as $key => [$icon, $route])
+        @foreach (['home' => ['cash', 'supplier'], 'history' => ['list', 'supplier.history'], 'products' => ['tag', 'supplier.products'], 'settings' => ['gear', 'supplier.account']] as $key => [$icon, $route])
             <a href="{{ route($route) }}" @if ($key === $page) aria-current="page" @endif @class(['flex flex-1 flex-col items-center justify-center border-t-4 text-[15px] leading-snug', 'border-pond font-bold text-pond' => $key === $page, 'border-transparent text-slate' => $key !== $page])>
-                <x-icon :name="$icon" size="22" />{{ t('supplier.nav.'.$key) }}
+                <x-icon :name="$icon" size="22" />{{ t($key === 'settings' ? 'nav.settings' : 'supplier.nav.'.$key) }}
             </a>
         @endforeach
     </nav>

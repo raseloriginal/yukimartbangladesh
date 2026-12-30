@@ -352,4 +352,15 @@ class PanelTest extends TestCase
         $this->expectException(QueryException::class);
         DB::table('partners')->where('id', $one->partner)->update(['office_lat' => 1]);
     }
+
+    public function test_logout_is_on_the_settings_page_of_every_panel(): void
+    {
+        $one = $this->shop();
+        $pages = [[$this->admin(), '/admin/account', '/admin/partners'], [$one->owner, '/partner/settings', '/partner/orders'], [$one->owner, '/partner/team', '/partner/products'],
+            [$one->staff, '/partner/account', '/partner/orders'], [$one->man, '/trip/account', '/trip'], [$one->supplierUser, '/supplier/account', '/supplier']];
+        foreach ($pages as [$user, $with, $without]) {
+            $this->actingAs($user)->get($with)->assertOk()->assertSee('/logout', false);
+            $this->actingAs($user)->get($without)->assertOk()->assertDontSee('/logout', false);
+        }
+    }
 }

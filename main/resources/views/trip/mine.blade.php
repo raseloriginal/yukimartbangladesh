@@ -1,6 +1,6 @@
 <x-trip-page :title="t('mine.title')" live>
     <x-slot:action>
-        <form method="post" action="{{ route('logout') }}" class="flex items-center gap-3">@csrf<b>{{ auth()->user()->name }}</b><button class="btn btn-2 btn-small">{{ t('logout') }}</button></form>
+        <a href="{{ route('trip.account') }}" class="btn btn-2 btn-small"><x-icon name="gear" />{{ t('nav.settings') }}</a>
     </x-slot:action>
     @forelse ($trips as $trip)
         @php($go = $trip->settlement?->status === 'declined' && $trip->stage === 'delivering' ? 'declined' : $trip->stage)
