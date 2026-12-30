@@ -17,10 +17,10 @@ class AdminService
 {
     public function __construct(private ShopService $shop, private Slots $slots) {}
 
-    public function savePartner(int $id, string $name, string $owner, bool $active): void
+    public function savePartner(int $id, string $name, string $owner, bool $active, array $office = []): void
     {
-        DB::transaction(function () use ($id, $name, $owner, $active) {
-            Partner::findOrFail($id)->update(['name' => $name, 'owner_name' => $owner, 'active' => $active]);
+        DB::transaction(function () use ($id, $name, $owner, $active, $office) {
+            Partner::findOrFail($id)->update(['name' => $name, 'owner_name' => $owner, 'active' => $active, ...$office]);
             User::where(['partner_id' => $id, 'role' => 'partner'])->update(['name' => $owner]);
         });
     }

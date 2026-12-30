@@ -78,6 +78,7 @@ First-time setup is in `README.md`.
 - Maps are Leaflet with Google's map tiles (`resources/js/leaflet.js`, `MAP_TILE_URL`, default Google roadmap). No OpenStreetMap, no place search.
 - The area tool (taken from the old Yukimart): pick a tool (corner by corner, rectangle, circle), draw, then name it in a box. A tap on a saved area offers change or delete. A tap on the map does nothing until a tool is picked.
 - Each area has its own center (`areas.center_lat/lng`), where its delivery man collects the goods. Only the admin sets it, first when drawing a new area. The area page shows the straight-line distance from it to the farthest corner.
+- A partner has an office pin (`partners.office_lat/lng`), asked for when the admin adds them. Only the admin sets it.
 - The service worker keeps only scripts, fonts and pictures. Never let it keep a page: pages hold names and amounts.
 - A trip takes one or more areas of one day and slot (`area_ids`). `trips.area_id` is only the first; show `trips.area_names`, and an order's own area for each stop.
 - Links are fetched when a finger touches them (speculation rules in `base.blade.php`), so a GET must never change anything. `DropPrefetched` throws fetched pages away after every save.

@@ -12,6 +12,11 @@
                     <x-field name="phone" :label="t('password.phone')" inputmode="tel" />
                     <p class="text-slate">{{ t('admin.login_help') }}</p>
                 </section>
+                <section class="flex flex-col gap-2">
+                    <h2>{{ t('admin.office') }}</h2>
+                    <p class="text-slate">{{ t('admin.office_help') }}</p>
+                    <x-map pick kind="office" />
+                </section>
                 <x-error />
             </div>
             <x-footer><a href="{{ route('admin.partners') }}" class="btn btn-2">{{ t('close') }}</a><button class="btn">{{ t('admin.add') }}</button></x-footer>

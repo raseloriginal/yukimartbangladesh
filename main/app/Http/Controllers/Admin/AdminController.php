@@ -37,9 +37,10 @@ class AdminController extends Controller
         $this->check($request, [
             ...$this->names(),
             'phone' => ['required', $this->phoneRule()],
+            ...$this->office('required'),
         ]);
         $phone = Input::phone($request->phone);
-        $password = $logins->addPartner((string) $request->input('_key'), [...$request->only('name', 'owner_name'), 'phone' => $phone]);
+        $password = $logins->addPartner((string) $request->input('_key'), [...$request->only('name', 'owner_name'), 'phone' => $phone, ...$this->officeAt($request)]);
         $user = User::where(['role' => 'partner', 'phone' => $phone])->firstOrFail();
 
         return TeamController::passwordReply($user, $password, [
@@ -50,8 +51,8 @@ class AdminController extends Controller
 
     public function updatePartner(Request $request, int $id, AdminService $admin)
     {
-        $this->check($request, $this->names());
-        $admin->savePartner($id, $request->name, $request->owner_name, $request->boolean('active'));
+        $this->check($request, [...$this->names(), ...$this->office('nullable', 'required_with:lng')]);
+        $admin->savePartner($id, $request->name, $request->owner_name, $request->boolean('active'), $this->officeAt($request));
 
         return $this->done(t('admin.saved'), route('admin.partners'));
     }
@@ -120,6 +121,18 @@ class AdminController extends Controller
     private function names(): array
     {
         return ['name' => ['required', 'string', 'max:100'], 'owner_name' => ['required', 'string', 'max:100']];
+    }
+
+    /** The office pin from the map: two hidden fields. */
+    private function office(string ...$rules): array
+    {
+        return ['lat' => [...$rules, 'numeric', 'between:-90,90'], 'lng' => ['required_with:lat', 'nullable', 'numeric', 'between:-180,180']];
+    }
+
+    /** Empty when no pin was put, so an old office stays. */
+    private function officeAt(Request $request): array
+    {
+        return $request->filled('lat') ? ['office_lat' => round((float) $request->lat, 6), 'office_lng' => round((float) $request->lng, 6)] : [];
     }
 
     /** A place on the map: [lat, lng]. */

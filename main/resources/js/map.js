@@ -39,10 +39,12 @@ if (maps.length) {
                     { enableHighAccuracy: true, timeout: 15000 },
                 );
             });
-            box.closest('dialog').addEventListener('dialog:filled', ({ detail }) => {
+            const dialog = box.closest('dialog');
+            dialog?.addEventListener('dialog:filled', ({ detail }) => {
                 map.invalidateSize();
                 show(detail.lat, detail.lng);
             });
+            if (!dialog) show(); // on a page of its own
         } else {
             show(Number(box.dataset.lat), Number(box.dataset.lng));
         }

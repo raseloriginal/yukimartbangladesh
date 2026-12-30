@@ -87,7 +87,7 @@ class PanelTest extends TestCase
     {
         $admin = $this->admin();
         $key = (string) Str::uuid();
-        $new = ['name' => 'সবুজ ডেলিভারি', 'owner_name' => 'মাহবুব আলম', 'phone' => '০১০৮৮৮৮৮৮৮৮'];
+        $new = ['name' => 'সবুজ ডেলিভারি', 'owner_name' => 'মাহবুব আলম', 'phone' => '০১০৮৮৮৮৮৮৮৮', 'lat' => '24.37', 'lng' => '88.6'];
         $reply = $this->save($admin, '/admin/partners', $new, $key)->assertOk()->assertJsonPath('login.url', 'http://localhost:8000/partner/login')->assertJsonMissingPath('login.shop')->assertHeader('Cache-Control', 'no-store, private');
         $this->assertMatchesRegularExpression('/^\d{4}-\d{4}$/', $reply->json('login.password'));
         $this->save($admin, '/admin/partners', $new, $key)->assertUnprocessable(); // the same tap again adds nobody and shows no wrong password
@@ -331,5 +331,25 @@ class PanelTest extends TestCase
         $this->asDb($one->owner);
         $this->expectException(QueryException::class);
         DB::table('areas')->where('id', $one->area)->update(['center_lat' => 1]);
+    }
+
+    public function test_the_admin_pins_a_partners_office_and_the_partner_cannot_move_it(): void
+    {
+        $one = $this->shop();
+        $admin = $this->admin();
+        $new = ['name' => 'অফিস সহ', 'owner_name' => 'মালিক', 'phone' => '01077777777'];
+        $this->save($admin, '/admin/partners', $new)->assertJsonValidationErrorFor('lat'); // the pin is asked for
+        $this->save($admin, '/admin/partners', $new + ['lat' => '24.37', 'lng' => '88.6'])->assertOk();
+        $this->assertSame(24.37, (float) $this->owner()->table('partners')->where('name', 'অফিস সহ')->value('office_lat'));
+
+        $names = ['name' => 'নাম', 'owner_name' => 'মালিক', 'active' => 1];
+        $this->save($admin, "/admin/partners/$one->partner", $names + ['lat' => '24.38', 'lng' => '88.61'])->assertOk();
+        $this->save($admin, "/admin/partners/$one->partner", $names + ['lat' => '', 'lng' => ''])->assertOk(); // no new pin: the old one stays
+        $this->assertSame(88.61, (float) $this->owner()->table('partners')->where('id', $one->partner)->value('office_lng'));
+        $this->actingAs($admin)->get('/admin/partners')->assertSee('q=24.38,88.61', false);
+
+        $this->asDb($one->owner);
+        $this->expectException(QueryException::class);
+        DB::table('partners')->where('id', $one->partner)->update(['office_lat' => 1]);
     }
 }
