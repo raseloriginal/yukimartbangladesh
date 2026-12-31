@@ -270,7 +270,7 @@ function start(config) {
             navigator.geolocation.getCurrentPosition(({ coords }) => {
                 // A computer may only know the city: that would pick a wrong area.
                 if (coords.accuracy > 1000) return done(T.locate_off);
-                const found = boundaries.find(([, corners]) => inside(corners, coords.latitude, coords.longitude));
+                const found = areaAt(boundaries, coords.latitude, coords.longitude);
                 done(found ? '' : T.locate_none);
                 if (found && dialog.open) {
                     located = true;
@@ -282,7 +282,11 @@ function start(config) {
             wanted = product;
             dialog.showModal();
         };
-        if (area === null && !later.get()) open();
+        // The first visit asks for the phone's location at once, so most people never have to read the list.
+        if (area === null && !later.get()) {
+            open();
+            button.click();
+        }
         return open;
     }
 
@@ -568,6 +572,25 @@ function start(config) {
             $('[data-coupon-text]').textContent = coupon ? text('coupon_on', { amount: taka(t.discount) }) : '';
         });
     }
+}
+
+/** How far an area may be and still be taken as the person's own, in metres. */
+const NEAR = 5000;
+
+/** The area the place is inside; if none, the one whose edge is nearest, when that is near enough. */
+function areaAt(boundaries, lat, lng) {
+    const inAn = boundaries.find(([, corners]) => inside(corners, lat, lng));
+    if (inAn) return inAn;
+    // Flat metres around the person: exact enough over a few kilometres.
+    const flat = ([a, b]) => [(b - lng) * 111320 * Math.cos((lat * Math.PI) / 180), (a - lat) * 110540];
+    const away = (corners) => Math.min(...corners.map((corner, i) => {
+        const [ax, ay] = flat(corner);
+        const [bx, by] = flat(corners[(i + 1) % corners.length]);
+        const along = Math.max(0, Math.min(1, -(ax * (bx - ax) + ay * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1)));
+        return Math.hypot(ax + along * (bx - ax), ay + along * (by - ay));
+    }));
+    const [nearest] = boundaries.map((entry) => [away(entry[1]), entry]).sort((a, b) => a[0] - b[0]);
+    return nearest && nearest[0] <= NEAR ? nearest[1] : null;
 }
 
 /** A number that changed jumps once. */
